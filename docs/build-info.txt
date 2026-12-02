@@ -37,6 +37,33 @@ Packaging rule (what goes in the archive) - READ THIS BEFORE ZIPPING
 History (newest first)
 ======================
 
+20261128-1
+  - THE DOCUMENTS TOLD EVERY PAGING PROGRAM TO RESERVE THE WINDOW. docs/memory-map.md and the
+    user guide's Option Memory section had it right since 20261105 / 20261116 (the window is
+    Option Memory Paged, code under it is page 0, what must stay in sight goes in Option Memory
+    Safe, Reserved is for memory kept free for another use), but the rest still said "the
+    program must be out of the window (Option Memory Reserved &H4000, &H4000)". A program laid
+    out from that text got a 16K hole in its file and its code either side of #4000. Corrected:
+      - the header of every Memory class (12 platforms: the same sentence had been copied to all)
+      - docs/NTC.md and README.md, architecture.md, requirements.md, ep128.md
+      - userguide.md: the overlay and page examples, Option Memory Reserve Pages, the ROM
+        library note, the Memory class section; a stray half paragraph about Reserve under the
+        Next's pages is a paragraph of its own now and says what Reserved costs
+      - the tutorial: 9.1, 9.4, 9.5, 12.1, 12.2, 12.4, 13.1, 13.4, 13.5, 13.6 (every paging
+        example now starts with Option Memory Paged 1, &H4000, &H4000)
+      - the examples that page: overlays, pages, memmap, lists, sorttime
+      - the compiler's own message for a program that reaches the window undeclared: it offered
+        "or Option Memory Reserved &H4000, &H4000 (nothing does)" and had Paged without its
+        start bank. It names Option Memory Paged 1, &H4000, &H4000 and Option Memory Safe now.
+    Left as they are: the programs that reserve #4000 for what Reserved is for - the second
+    screen of double buffering (city3d, cube3d, the auckland set, aucklink) and the CPC Plus
+    ASIC's registers (hwlib's Asic) - and the section on the deprecated Option HighCode.
+  - docs/todo.md: the item that excused the old text is replaced by what is still missing - a
+    worked example of a paging program over 16K (Paged + Safe + Option Page classes).
+  - No change to what the compiler builds (one message's words).
+  - RUN, all pass: regress.sh (1191), tutcheck.py (76 blocks, the paging pages among them),
+    epregress.sh (32), guiplatforms.py on hosted/ntc.html (33 of 33).
+
 20261127-1
   - A NEW PAGE NO LONGER RUNS WITH AN OLD LIBRARY. Twice a new hosted page ran in the browser
     with the last build's js/ntc_lib.js still cached ("unknown platform: pcw16", then "Graphics is a

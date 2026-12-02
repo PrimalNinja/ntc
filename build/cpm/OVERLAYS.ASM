@@ -29,7 +29,7 @@ ntc_start:
 			ret
 
 			IF ($ < 32768) && (ntc_rg1_e - ntc_rg1 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg1:
 ; ============================================================
@@ -122,7 +122,7 @@ for1_e:
 
 ntc_rg1_e:
 			IF ($ < 32768) && (ntc_rg2_e - ntc_rg2 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg2:
 ; ============================================================
@@ -140,7 +140,7 @@ p_banner:
 
 ntc_rg2_e:
 			IF ($ < 32768) && (ntc_rg3_e - ntc_rg3 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg3:
 ; ============================================================
@@ -150,7 +150,7 @@ ntc_rg3:
 
 ntc_rg3_e:
 			IF ($ < 32768) && (ntc_rg4_e - ntc_rg4 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg4:
 ; ============================================================
@@ -160,7 +160,7 @@ ntc_rg4:
 
 ntc_rg4_e:
 			IF ($ < 32768) && (ntc_rg5_e - ntc_rg5 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg5:
 ; ============================================================
@@ -170,7 +170,7 @@ ntc_rg5:
 
 ntc_rg5_e:
 			IF ($ < 32768) && (ntc_rg6_e - ntc_rg6 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg6:
 ; ============================================================
@@ -272,7 +272,7 @@ p_level2_play_rb:
 
 ntc_rg6_e:
 			IF ($ < 32768) && (ntc_rg7_e - ntc_rg7 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg7:
 ; ============================================================
@@ -316,17 +316,17 @@ fn_level2_localsize:		; function localsize (asm keyword), Level2.cls line 54
 			ld (hl), d		; Level2.cls 59
 			ret			; end of #asm
 
-fn_memory_largest:		; function largest (asm keyword), Memory.cls line 303
-            pop hl		; Memory.cls 304
-            ld (mem_res), hl		; Memory.cls 305
-            ld hl, mem_largest		; Memory.cls 306
-            jp mem_go		; Memory.cls 307
+fn_memory_largest:		; function largest (asm keyword), Memory.cls line 309
+            pop hl		; Memory.cls 310
+            ld (mem_res), hl		; Memory.cls 311
+            ld hl, mem_largest		; Memory.cls 312
+            jp mem_go		; Memory.cls 313
 			ret			; end of #asm
 
 
 ntc_rg7_e:
 			IF ($ < 32768) && (ntc_rg8_e - ntc_rg8 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg8:
 ; ============================================================
@@ -335,153 +335,153 @@ ntc_rg8:
 
 ntc_rg8_e:
 			IF ($ < 32768) && (ntc_rg9_e - ntc_rg9 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg9:
 var_level1_loaded_loaded:			dw 0
 ntc_rg9_e:
 			IF ($ < 32768) && (ntc_rg10_e - ntc_rg10 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg10:
 var_lvl:			dw 0
 ntc_rg10_e:
 			IF ($ < 32768) && (ntc_rg11_e - ntc_rg11 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg11:
 var_score:			dw 0
 ntc_rg11_e:
 			IF ($ < 32768) && (ntc_rg12_e - ntc_rg12 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg12:
 var_level1_play_play:			dw 0
 ntc_rg12_e:
 			IF ($ < 32768) && (ntc_rg13_e - ntc_rg13 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg13:
 var_level2_play_play:			dw 0
 ntc_rg13_e:
 			IF ($ < 32768) && (ntc_rg14_e - ntc_rg14 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg14:
 var_level1_localsize_localsize:			dw 0
 ntc_rg14_e:
 			IF ($ < 32768) && (ntc_rg15_e - ntc_rg15 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg15:
 var_level2_localsize_localsize:			dw 0
 ntc_rg15_e:
 			IF ($ < 32768) && (ntc_rg16_e - ntc_rg16 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg16:
 var_memory_largest_largest:			dw 0
 ntc_rg16_e:
 			IF ($ < 32768) && (ntc_rg17_e - ntc_rg17 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg17:
 var_level2_loaded_loaded:			dw 0
 ntc_rg17_e:
 			IF ($ < 32768) && (ntc_rg18_e - ntc_rg18 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg18:
 var_level2_unload_unload:			dw 0
 ntc_rg18_e:
 			IF ($ < 32768) && (ntc_rg19_e - ntc_rg19 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg19:
 p_banner_rs:			dw 0
 ntc_rg19_e:
 			IF ($ < 32768) && (ntc_rg20_e - ntc_rg20 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg20:
 			db 40			; capacity
 var_banner_text:			ds 41
 ntc_rg20_e:
 			IF ($ < 32768) && (ntc_rg21_e - ntc_rg21 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg21:
 p_level1_play_rs:			dw 0
 ntc_rg21_e:
 			IF ($ < 32768) && (ntc_rg22_e - ntc_rg22 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg22:
 var_level1_play_score:			dw 0
 ntc_rg22_e:
 			IF ($ < 32768) && (ntc_rg23_e - ntc_rg23 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg23:
 var_level1_play_i:			dw 0
 ntc_rg23_e:
 			IF ($ < 32768) && (ntc_rg24_e - ntc_rg24 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg24:
 p_level1_play_pg:			dw 0
 ntc_rg24_e:
 			IF ($ < 32768) && (ntc_rg25_e - ntc_rg25 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg25:
 p_level1_bonus_rs:			dw 0
 ntc_rg25_e:
 			IF ($ < 32768) && (ntc_rg26_e - ntc_rg26 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg26:
 var_level1_bonus_bonus:			dw 0
 ntc_rg26_e:
 			IF ($ < 32768) && (ntc_rg27_e - ntc_rg27 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg27:
 p_level1_bonus_pg:			dw 0
 ntc_rg27_e:
 			IF ($ < 32768) && (ntc_rg28_e - ntc_rg28 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg28:
 p_level2_play_rs:			dw 0
 ntc_rg28_e:
 			IF ($ < 32768) && (ntc_rg29_e - ntc_rg29 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg29:
 var_level2_play_score:			dw 0
 ntc_rg29_e:
 			IF ($ < 32768) && (ntc_rg30_e - ntc_rg30 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg30:
 p_level2_play_pg:			dw 0
 ntc_rg30_e:
 			IF ($ < 32768) && (ntc_rg31_e - ntc_rg31 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg31:
 tmp0:			dw 0
 ntc_rg31_e:
 			IF ($ < 32768) && (ntc_rg32_e - ntc_rg32 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg32:
 tmp1:			dw 0
 
 ntc_rg32_e:
 			IF ($ < 32768) && (ntc_rg33_e - ntc_rg33 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg33:
 ; ============================================================
@@ -490,128 +490,128 @@ ntc_rg33:
 
 ntc_rg33_e:
 			IF ($ < 32768) && (ntc_rg34_e - ntc_rg34 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg34:
 str0:			db "CP/M", 0
 ntc_rg34_e:
 			IF ($ < 32768) && (ntc_rg35_e - ntc_rg35 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg35:
 str1:			db "Overlays on CP/M: one overlay area at &4000", 0
 ntc_rg35_e:
 			IF ($ < 32768) && (ntc_rg36_e - ntc_rg36 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg36:
 str2:			db "Level 1 loaded: ", 0
 ntc_rg36_e:
 			IF ($ < 32768) && (ntc_rg37_e - ntc_rg37 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg37:
 str3:			db "Score ", 0
 ntc_rg37_e:
 			IF ($ < 32768) && (ntc_rg38_e - ntc_rg38 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg38:
 str4:			db "Free after level 1 ", 0
 ntc_rg38_e:
 			IF ($ < 32768) && (ntc_rg39_e - ntc_rg39 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg39:
 str5:			db "Free after level 2 ", 0
 ntc_rg39_e:
 			IF ($ < 32768) && (ntc_rg40_e - ntc_rg40 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg40:
 str6:			db "Heap, largest block ", 0
 ntc_rg40_e:
 			IF ($ < 32768) && (ntc_rg41_e - ntc_rg41 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg41:
 str7:			db "In the area: level 1 ", 0
 ntc_rg41_e:
 			IF ($ < 32768) && (ntc_rg42_e - ntc_rg42 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg42:
 str8:			db ", level 2 ", 0
 ntc_rg42_e:
 			IF ($ < 32768) && (ntc_rg43_e - ntc_rg43 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg43:
 str9:			db "Unload level 2: ", 0
 ntc_rg43_e:
 			IF ($ < 32768) && (ntc_rg44_e - ntc_rg44 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg44:
 str10:			db " - level 2 ", 0
 ntc_rg44_e:
 			IF ($ < 32768) && (ntc_rg45_e - ntc_rg45 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg45:
 str11:			db "Press a key", 0
 ntc_rg45_e:
 			IF ($ < 32768) && (ntc_rg46_e - ntc_rg46 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg46:
 str12:			db "== ", 0
 ntc_rg46_e:
 			IF ($ < 32768) && (ntc_rg47_e - ntc_rg47 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg47:
 str13:			db " ==", 0
 ntc_rg47_e:
 			IF ($ < 32768) && (ntc_rg48_e - ntc_rg48 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg48:
 str14:			db "Level 1", 0
 ntc_rg48_e:
 			IF ($ < 32768) && (ntc_rg49_e - ntc_rg49 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg49:
 str15:			db "  room ", 0
 ntc_rg49_e:
 			IF ($ < 32768) && (ntc_rg50_e - ntc_rg50 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg50:
 str16:			db "Level 2", 0
 ntc_rg50_e:
 			IF ($ < 32768) && (ntc_rg51_e - ntc_rg51 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg51:
 str17:			db "  score so far ", 0
 ntc_rg51_e:
 			IF ($ < 32768) && (ntc_rg52_e - ntc_rg52 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg52:
 str18:			db ", level 1 loaded ", 0
 ntc_rg52_e:
 			IF ($ < 32768) && (ntc_rg53_e - ntc_rg53 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg53:
 str19:			db "  bonus from level 1 ", 0
 
 ntc_rg53_e:
 			IF ($ < 32768) && (ntc_rg54_e - ntc_rg54 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg54:
 ; ============================================================
@@ -620,7 +620,7 @@ ntc_rg54:
 
 ntc_rg54_e:
 			IF ($ < 32768) && (ntc_rg55_e - ntc_rg55 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg55:
 ;## ntc_data @shared ntc_d_nmode
@@ -637,7 +637,7 @@ ntc_ip:			dw 0			; normal mode: thread position while out of the thread
 
 ntc_rg55_e:
 			IF ($ < 32768) && (ntc_rg56_e - ntc_rg56 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg56:
 ;## ntc_d_nmode @data
@@ -645,7 +645,7 @@ ntc_nmode:		db 0			; 1 = running in normal mode (waits let interrupts in)
 
 ntc_rg56_e:
 			IF ($ < 32768) && (ntc_rg57_e - ntc_rg57 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg57:
 ;## ntc_d_lead @data
@@ -653,7 +653,7 @@ ntc_lead:		db 0			; printint: digit seen
 
 ntc_rg57_e:
 			IF ($ < 32768) && (ntc_rg58_e - ntc_rg58 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg58:
 ;## ntc_d_sptr @data
@@ -661,7 +661,7 @@ ntc_sptr:		dw 0			; printbuf: text pointer
 
 ntc_rg58_e:
 			IF ($ < 32768) && (ntc_rg59_e - ntc_rg59 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg59:
 ;## ntc_d_hostix @data
@@ -669,7 +669,7 @@ ntc_hostix:		dw 0			; host platforms: IX kept over a firmware / BDOS call
 
 ntc_rg59_e:
 			IF ($ < 32768) && (ntc_rg60_e - ntc_rg60 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg60:
 ;## ntc_d_numbuf @data
@@ -677,7 +677,7 @@ ntc_numbuf:		ds 14			; printint / long print: digits (+ spaces for Option VBPrin
 
 ntc_rg60_e:
 			IF ($ < 32768) && (ntc_rg61_e - ntc_rg61 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg61:
 ;## kw_stop ntc_data ntc_plat_exit @shared
@@ -691,7 +691,7 @@ ntc_stop_back:
 
 ntc_rg61_e:
 			IF ($ < 32768) && (ntc_rg62_e - ntc_rg62 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg62:
 ;## kw_waitkey ntc_data ntc_plat_key
@@ -702,7 +702,7 @@ kw_waitkey:
 
 ntc_rg62_e:
 			IF ($ < 32768) && (ntc_rg63_e - ntc_rg63 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg63:
 ;## ntc_xn ntc_data @shared
@@ -722,7 +722,7 @@ ntc_xn:
 
 ntc_rg63_e:
 			IF ($ < 32768) && (ntc_rg64_e - ntc_rg64 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg64:
 ;## kw_irq ntc_xn @shared
@@ -733,7 +733,7 @@ kw_irq:
 
 ntc_rg64_e:
 			IF ($ < 32768) && (ntc_rg65_e - ntc_rg65 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg65:
 ;## kw_goto_iffalse (normal mode copy)
@@ -746,7 +746,7 @@ kw_goto_iffalse_n:
 
 ntc_rg65_e:
 			IF ($ < 32768) && (ntc_rg66_e - ntc_rg66 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg66:
 ;## ntc_for_jump (normal mode copy)
@@ -821,7 +821,7 @@ ntc_for_end_n:
 
 ntc_rg66_e:
 			IF ($ < 32768) && (ntc_rg67_e - ntc_rg67 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg67:
 ;## kw_next1l (normal mode copy) ntc_for_jump
@@ -846,7 +846,7 @@ ntc_n1l_nc_n:
 
 ntc_rg67_e:
 			IF ($ < 32768) && (ntc_rg68_e - ntc_rg68 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg68:
 ;## kw_ltov
@@ -861,7 +861,7 @@ kw_ltov:
 
 ntc_rg68_e:
 			IF ($ < 32768) && (ntc_rg69_e - ntc_rg69 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg69:
 ;## kw_vtov
@@ -879,7 +879,7 @@ kw_vtov:
 
 ntc_rg69_e:
 			IF ($ < 32768) && (ntc_rg70_e - ntc_rg70 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg70:
 ;## kw_add
@@ -904,7 +904,7 @@ kw_add:
 
 ntc_rg70_e:
 			IF ($ < 32768) && (ntc_rg71_e - ntc_rg71 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg71:
 ;## ntc_cmp
@@ -976,7 +976,7 @@ ntc_cmp_ne_f:
 
 ntc_rg71_e:
 			IF ($ < 32768) && (ntc_rg72_e - ntc_rg72 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg72:
 ;## kw_cpeqvl ntc_cmp
@@ -990,7 +990,7 @@ kw_cpeqvl:
 
 ntc_rg72_e:
 			IF ($ < 32768) && (ntc_rg73_e - ntc_rg73 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg73:
 ;## ntc_printbuf ntc_data ntc_plat_screen
@@ -1007,7 +1007,7 @@ ntc_printbuf:
 
 ntc_rg73_e:
 			IF ($ < 32768) && (ntc_rg74_e - ntc_rg74 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg74:
 ;## kw_printstrvar ntc_printbuf
@@ -1019,7 +1019,7 @@ kw_printstrvar:
 
 ntc_rg74_e:
 			IF ($ < 32768) && (ntc_rg75_e - ntc_rg75 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg75:
 ;## ntc_itoa ntc_data
@@ -1082,7 +1082,7 @@ ntc_pow10:		dw 10000, 1000, 100, 10, 0
 
 ntc_rg75_e:
 			IF ($ < 32768) && (ntc_rg76_e - ntc_rg76 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg76:
 ;## kw_printint ntc_printbuf ntc_itoa
@@ -1103,7 +1103,7 @@ ntc_pi_done:
 
 ntc_rg76_e:
 			IF ($ < 32768) && (ntc_rg77_e - ntc_rg77 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg77:
 ;## kw_printnl0 ntc_data ntc_plat_screen
@@ -1117,7 +1117,7 @@ kw_printnl0:
 
 ntc_rg77_e:
 			IF ($ < 32768) && (ntc_rg78_e - ntc_rg78 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg78:
 ;## kw_printnl ntc_data ntc_plat_screen
@@ -1128,7 +1128,7 @@ kw_printnl:
 
 ntc_rg78_e:
 			IF ($ < 32768) && (ntc_rg79_e - ntc_rg79 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg79:
 ;## ntc_capfind ntc_data
@@ -1195,7 +1195,7 @@ ntc_capname:	dw 0
 
 ntc_rg79_e:
 			IF ($ < 32768) && (ntc_rg80_e - ntc_rg80 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg80:
 ;## ntc_memcore ntc_data ntc_mem ntc_memcore2 ntc_plat_memtop @shared
@@ -1314,7 +1314,7 @@ mem_chk_bad:
 
 ntc_rg80_e:
 			IF ($ < 32768) && (ntc_rg81_e - ntc_rg81 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg81:
 ;## ntc_memcore2 ntc_memcore @shared @far
@@ -1569,7 +1569,7 @@ mem_putback:
 
 ntc_rg81_e:
 			IF ($ < 32768) && (ntc_rg82_e - ntc_rg82 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg82:
 ;## ntc_mem ntc_memcore ntc_plat_memtop @shared @far
@@ -1809,7 +1809,7 @@ mem_largest:
 
 ntc_rg82_e:
 			IF ($ < 32768) && (ntc_rg83_e - ntc_rg83 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg83:
 ;## ntc_ovlcom ntc_data ntc_mem ntc_plat_screen ntc_plat_key kw_stop @shared
@@ -2084,7 +2084,7 @@ ntc_ovl_lfree:
 
 ntc_rg83_e:
 			IF ($ < 32768) && (ntc_rg84_e - ntc_rg84 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg84:
 ;## ntc_ovl ntc_ovlcom ntc_mem ntc_plat_fs @shared
@@ -2459,7 +2459,7 @@ ntc_ovl_kwb_no:
 
 ntc_rg84_e:
 			IF ($ < 32768) && (ntc_rg85_e - ntc_rg85 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg85:
 ;## ntc_plat_data
@@ -2473,7 +2473,7 @@ ntc_cpmtop:		dw #FFFF		; the heap's top if lower than the BDOS (Graphics on CP/M
 
 ntc_rg85_e:
 			IF ($ < 32768) && (ntc_rg86_e - ntc_rg86 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg86:
 ;## ntc_plat_bdos ntc_plat_data ntc_data @shared
@@ -2495,7 +2495,7 @@ ntc_bdos:
 
 ntc_rg86_e:
 			IF ($ < 32768) && (ntc_rg87_e - ntc_rg87 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg87:
 ;## ntc_plat_screen ntc_plat_bdos ntc_plat_data ntc_data
@@ -2541,7 +2541,7 @@ ntc_pclink:		dw 0
 
 ntc_rg87_e:
 			IF ($ < 32768) && (ntc_rg88_e - ntc_rg88 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg88:
 ;## ntc_plat_key ntc_plat_bdos ntc_data
@@ -2568,7 +2568,7 @@ ntc_gklink:		dw 0
 
 ntc_rg88_e:
 			IF ($ < 32768) && (ntc_rg89_e - ntc_rg89 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg89:
 ;## ntc_plat_exit ntc_plat_data
@@ -2619,7 +2619,7 @@ FS_BADMODE	equ -11
 
 ntc_rg89_e:
 			IF ($ < 32768) && (ntc_rg90_e - ntc_rg90 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg90:
 ;## ntc_plat_fs ntc_data ntc_capfind @shared
@@ -3654,7 +3654,7 @@ fs_capab:
 
 ntc_rg90_e:
 			IF ($ < 32768) && (ntc_rg91_e - ntc_rg91 + $ > 16384)	; fwdref-ok
-			ds 32768 - $		; Option Memory Reserved #4000-#7FFF: round it
+			ds 32768 - $		; Option Memory Paged #4000-#7FFF: round it
 			ENDIF
 ntc_rg91:
 ;## ntc_plat_memtop ntc_plat_data
@@ -3693,11 +3693,11 @@ ntc_rg91_e:
 ntc_end:				; the end of the program (and of its file)
 ntc_cpmstack	equ ntc_end + 256	; the program's real stack: the 256 bytes after the program's file (not in it),
 			DISPLAY "NTC memory: program ", /H, ntc_start, "-", /H, ntc_end - 1, " arrays ", /H, ntc_bss, "-", /H, ntc_free - 1, " stack ntc_cpmstack down (the platform's)"
-			DISPLAY "NTC memory: Reserved #4000-#7FFF"
+			DISPLAY "NTC memory: Paged #4000-#7FFF from bank 1 - nothing under it: Option Memory Small loads a page into the window in place"
 ; arrays: after the program, not in its file - kw_bssinit checks they fit and clears them
 ntc_bssfrom	equ ntc_end + 256		; (after the real stack: ntc_cpmstack)
 			IF (ntc_bssfrom < 32768) && (ntc_bssfrom + ntc_bss_size > 16384)	; fwdref-ok
-ntc_bss		equ 32768		; after Option Memory Reserved #4000-#7FFF
+ntc_bss		equ 32768		; after Option Memory Paged #4000-#7FFF
 			ELSE
 ntc_bss		equ ntc_bssfrom
 			ENDIF
@@ -3709,9 +3709,9 @@ ntc_memtab	equ 32768		; the Memory class's tables: above the window
 			ELSE
 ntc_memtab	equ ntc_free
 			ENDIF
-; Option Reserve: the program and its arrays (ntc_start .. ntc_free) must stay out of these
-			ASSERT (ntc_free <= 16384) || (ntc_bss >= 32768), "the program (or its arrays) reaches into Option Memory Reserved #4000-#7FFF (Main.bas line 15)"
-			ASSERT (ntc_free <= #4000) || (ntc_start >= #8000) || NTC_WINHOLE, "overlay classes: the program and its arrays must stay out of #4000-#7FFF (the window they run in) - declare it: Option Memory Paged &H4000, &H4000 (code may sit under it) or Option Memory Reserved &H4000, &H4000 (nothing does)"
+; Option Memory Paged: the arrays (data) must stay out of these
+			ASSERT (ntc_free <= ntc_bss) || (ntc_free <= 16384) || (ntc_bss >= 32768), "the arrays reach into Option Memory Paged #4000-#7FFF (Main.bas line 15)"
+			ASSERT (ntc_free <= ntc_bss) || (ntc_free <= #4000) || (ntc_bss >= #8000), "overlay classes: the arrays must stay out of #4000-#7FFF (Option Memory Paged: the window the pages run in)"
 
 ; ============================================================
 ; Page Level1 -> OVERLAYS.001: level1 - threads built to run at #4000
@@ -3803,4 +3803,4 @@ ovl_level2_vsize	equ 0		; its page variables; its local memory is the rest, to #
 			DISPLAY "  page variables ", /D, ovl_level2_vsize, ", free ", /D, #8000 - (ovl_level2_end + ovl_level2_vsize)
 			OUTEND
 
-NTC_STAMP	equ #3249		; the build stamp: the first word of every page file
+NTC_STAMP	equ #475A		; the build stamp: the first word of every page file

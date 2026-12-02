@@ -12,7 +12,7 @@ Option ROM Enable 7                ' RUN" drops AMSDOS: start it again, the over
 #If NTC_CPCFW Then
 Option ROM Enable 7
 #End If
-Option Memory Reserved &H4000, &H4000     ' the program stays out of the window the overlays run in
+Option Memory Paged 1, &H4000, &H4000     ' the window the overlays run in
 Dim lvl As Integer, score As Integer
 
 #If NTC_MEM_SMALL Then

@@ -102,8 +102,8 @@ What each target can do:
 
 RAM pages: 64K machines (464, 664) have 1 page, 128K (6128, or a 464 with a 64K
 expansion) 5, up to 33 with a 512K expansion and up to 257 with a 4MB expansion (WinAPE
-offers one). The program must stay out of
-`#4000-#7FFF` to use them (`Option Reserve &H4000, &H4000`).
+offers one). A program that does not end below
+`#4000` declares the window to use them (`Option Memory Paged 1, &H4000, &H4000`).
 
 The MSX and SC-3000 targets, and cpccard / cpc9990, have the cpc column's language but no
 files, RAM pages, overlays or pages; their screen is the video chip's text (40 x 24, 80 x 24 on

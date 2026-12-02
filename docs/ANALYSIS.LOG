@@ -332,3 +332,14 @@ Corrections to the entry above - two of its claims were wrong:
   src/lib/{cpc,cpcmin,cpcfw,cpm,zxn}/Graphics.cls (Height), src/lib/{zxndot,zxndotl,baremetal,test,
   pcw16}/Graphics.cls (new), test/guiplatforms.py, test/gfxregress.sh, test/graphics/{z80mem,dotmem}.py,
   src/js/ntc_lib.js, hosted/, docs (userguide, targets, todo, done, build-info, ANALYSIS.LOG)
+
+## 2026-11-28T02:40Z - claude-fable-5-2 (the configured model for this session) - "reserve the window" out of the documents
+- Julian: another session laid a paging program (SIDXLAT2) out with Option Memory Reserved &H4000,
+  &H4000 from the Memory class's header and got a 16K hole. "is there a NTC documentation bug?" Yes:
+  memory-map.md says Paged + Safe, about 45 other places said Reserved. "please fix the documentation up".
+- Checked first, on cpc with 128K: a program that ends below #4000 pages with no line at all; one that
+  reaches the window with no line gets Pages() = 0; with Paged 1 the compiler names the part that must
+  stay in sight and asks for Option Memory Safe. The tutorial's paging examples all pass with Paged 1.
+- files: src/lib/*/Memory.cls (12), src/js/ntc_compiler.js (one message), src/bas/{overlays,pages}/Main.bas,
+  src/bas/{memmap,lists,sorttime}.bas, docs (NTC, userguide, architecture, requirements, ep128, tutorial
+  x10, todo, done, build-info, ANALYSIS.LOG), README.md, js/ntc_lib.js, js/ntc_examples.js, hosted/

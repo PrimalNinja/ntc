@@ -20,7 +20,7 @@
 ' It can go in a bank (the screens and the code with it; main RAM keeps only the call stub):
 '
 '   Option Page SplashPg Loaded 20 = Splash
-'   Option Page 0, &H4000, &H4000     ' the window reserved, page 0 (NTC 20261105-6 on)
+'   Option Memory Paged 0, &H4000, &H4000     ' the window the page comes in through (not reserved), paging from page 0   <--- CHANGED (was the old Option Page 0, &H4000, &H4000)
 '
 ' (c) 2026 Cyborg Unicorn Pty Ltd - made by tools/mksplash.py (do not edit the data by hand)
 '

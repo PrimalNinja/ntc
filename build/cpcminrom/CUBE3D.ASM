@@ -1899,16 +1899,16 @@ fn_keys_down:		; function down (asm keyword), Keys.cls line 44
             jp ntc_kdown		; Keys.cls 50
 			ret			; end of #asm
 
-fn_memory_allocpage:		; function allocpage (asm keyword), Memory.cls line 233
-            pop hl		; Memory.cls 234
-            ld e, (hl)		; Memory.cls 235
-            inc hl		; Memory.cls 236
-            ld d, (hl)		; Memory.cls 237
-            ld (mem_a1), de		; Memory.cls 238
-            pop hl		; Memory.cls 239
-            ld (mem_res), hl		; Memory.cls 240
-            ld hl, mem_allocpage		; Memory.cls 241
-            jp mem_go		; Memory.cls 242
+fn_memory_allocpage:		; function allocpage (asm keyword), Memory.cls line 239
+            pop hl		; Memory.cls 240
+            ld e, (hl)		; Memory.cls 241
+            inc hl		; Memory.cls 242
+            ld d, (hl)		; Memory.cls 243
+            ld (mem_a1), de		; Memory.cls 244
+            pop hl		; Memory.cls 245
+            ld (mem_res), hl		; Memory.cls 246
+            ld hl, mem_allocpage		; Memory.cls 247
+            jp mem_go		; Memory.cls 248
 			ret			; end of #asm
 
 
@@ -4551,7 +4551,7 @@ ntc_memtab	equ ntc_free
 			ASSERT (ntc_free <= 42496) || (ntc_bss >= 49152), "the program (or its arrays) reaches into the platform's reserved #A600-#BFFF (platform cpcmin: Option Memory Available frees it)"
 			ASSERT (ntc_free <= 49152) || (ntc_bss >= 65536), "the program (or its arrays) reaches into the platform's reserved #C000-#FFFF (platform cpcmin: Option Memory Available frees it)"
 			SAVEAMSDOS "CUBE3D.BIN", ntc_start, ntc_end - ntc_start, ntc_start
-			ASSERT (ntc_free <= #4000) || (ntc_start >= #8000) || NTC_WINHOLE, "overlay classes: the program and its arrays must stay out of #4000-#7FFF (the window they run in) - declare it: Option Memory Paged &H4000, &H4000 (code may sit under it) or Option Memory Reserved &H4000, &H4000 (nothing does)"
+			ASSERT (ntc_free <= #4000) || (ntc_start >= #8000) || NTC_WINHOLE, "overlay classes: the program and its arrays must stay out of #4000-#7FFF (the window they run in) - declare it: Option Memory Paged 1, &H4000, &H4000 (code may sit under it; Option Memory Safe ranges for what must stay in sight)"
 
 ; ============================================================
 ; Page Spin -> CUBE3D.001: spin - threads built to run at #4000
@@ -5526,4 +5526,4 @@ ovl_spin_vsize	equ 16		; its page variables; its local memory is the rest, to #8
 			DISPLAY "  page variables ", /D, ovl_spin_vsize, ", free ", /D, #8000 - (ovl_spin_end + ovl_spin_vsize)
 			SAVEAMSDOS "CUBE3D.001", ovl_spin_start, ovl_spin_end - ovl_spin_start, #4000
 
-NTC_STAMP	equ #8EB5		; the build stamp: the first word of every page file
+NTC_STAMP	equ #BFA1		; the build stamp: the first word of every page file

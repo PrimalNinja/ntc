@@ -1550,7 +1550,7 @@ End Function
 
 ' Main.bas
 Option ROM Enable 7              ' RUN" drops AMSDOS: start it, the overlays load from disc
-Option Reserve &H4000, &H4000   ' the program stays out of the window overlays run in
+Option Memory Paged 1, &H4000, &H4000   ' the window the overlays run in
 score = Level1.Play(0)          ' loads its page file into a RAM page, then runs Play
 ```
 
@@ -1643,8 +1643,8 @@ The same source works both ways (`bas/overlays/`). What is different:
 | The program | must end below `#4000` | must end below `#4000`; the heap (`Memory`, `List`) is the RAM between the program's end and `#4000` |
 | Files | `PROGRAM.001` ... with an AMSDOS header | the same on the CPC; plain bytes on CP/M (next to the `.COM`) |
 
-The compiler keeps the program and the Memory heap out of `#4000-#7FFF` for overlay
-classes (as `Option Reserve &H4000, &H4000`). A file that isn't there stops the program with
+The program declares the window the overlay classes run in (`Option Memory Paged 1, &H4000,
+&H4000`); the Memory heap and the arrays are kept out of it. A file that isn't there stops the program with
 `Overlay not loaded: Level1 (PROGRAM.001)` / `The file didn't load` / `Press a key`.
 
 #### Option Page
@@ -1740,7 +1740,7 @@ Option Page "LEVEL.PAG" Loaded 12 = Level1, Maths
 Option Page Intro  Loaded 20 = Title
 Option Page Stage1 Loaded 21 = Level1, Maths, Stars
 Option Page Stage2 Loaded 22 = Level2, Maths, Stars
-Option Reserve &H4000, &H4000
+Option Memory Paged 1, &H4000, &H4000
 ```
 
 - *n* on the Next: a free page up to 111 (47 on a 1MB Next). Two pages on one *n*
@@ -2477,9 +2477,11 @@ library and data first and filled the threads back under the window, biggest fir
 
 On the Next a page is the Next's 16K bank of the same number ([the Next's pages](#the-nexts-pages)).
 A 1MB Next has pages 0-47: a page past that is not there on such a machine, and the compiler does
-not check it. So a program with `Option Reserve &H4000, &H4000` (a
-second screen, the RAM page window) can be bigger than 16K: it fills `#0040-#3FFF`, then
-carries on at `#8000`. The file holds the hole as zeros (16K more to load). A range below the
+not check it.
+
+A program with `Option Memory Reserved &H4000, &H4000` (a second screen) can be bigger than 16K:
+it fills `#0040-#3FFF`, then carries on at `#8000`. The file holds the hole as zeros (16K more
+to load) - one more reason a paging window is `Paged`, not `Reserved`. A range below the
 org, or one the program never reaches, changes nothing. On the `cpc` platform the font copy
 code goes to #C000 for a moment when the screen is first used (a warning says so when a
 range covers #C000).
@@ -2544,7 +2546,7 @@ b = Peek(Memory.WindowStart)             ' the file's first byte
   compiler refuses each by name.
 - The assembler reads *FILE* (next to the `.asm`); it must hold 16K for every page named.
 - The pages are marked taken, so `Memory.AllocPage` never hands one out. Reach them with
-  `Memory.SelectPage`; keep the program out of the window (`Option Memory Reserved &H4000, &H4000`).
+  `Memory.SelectPage`; declare the window (`Option Memory Paged 1, &H4000, &H4000`).
 - A page past Next bank 47 makes the NEX ask for a 2MB Next.
 
 It replaces `Option NexData`, which is gone (20261116-5: the compiler says so and names this
@@ -2784,7 +2786,7 @@ Print "Hello"          ' a few hundred bytes: the jump block, the start code, th
   arrays must end below `#8800` (checked when assembling), and the Memory class's heap stops
   there. A program CALLed from BASIC needs `MEMORY &87FF` (or lower) first, or BASIC's strings
   and the ROM's variables overwrite each other. `End` puts the caller's ROM selection back.
-  A program built round `Option Reserve &H4000, &H4000` (its code from #0040 and on from
+  A program built round the window (its code from #0040 and on from
   #8000) works with the ROM too: the Memory class sees its free RAM starts above the window
   and puts its tables there, up to #8800 - so give it `Option Memory Heap Pages` few enough
   pages (3 bytes each) to fit. `#If NTC_LIBRARY_ROM Then` round two `Option Memory` lines
@@ -3377,9 +3379,13 @@ the standard 512K for C, I and U pages, the blocks above it for D pages (the hea
 falls back to the other. So on a big machine a growing heap uses the upper blocks and leaves
 the standard 512K for code, music and levels; on 576K or less it is all one list.
 
-The program, and its stack, must be out of the window - switching a page in would hide
-them. `Option Reserve &H4000, &H4000` checks that when assembling. A program in the window
-gets `Pages() = 0`. Anything the program reads or writes in the window (`Poke`, `Peek`,
+The window is declared, not reserved: `Option Memory Paged 1, &H4000, &H4000`. Code may sit
+under it (it is page 0, put back when a page goes out); the variables, the arrays, the stack and
+whatever must stay in sight while a page is in go in `Option Memory Safe` ranges, and the
+compiler names any part that is in the window and must not be. A program that ends below
+`#4000` needs neither line. A program that reaches the window with no Paged line gets
+`Pages() = 0`. `Option Memory Reserved` is for memory kept free for another use (a second
+screen for double buffering, a load area), not for the window. Anything the program reads or writes in the window (`Poke`, `Peek`,
 `FileSystem.Load`) goes to the page in it at that moment: that is how a page is filled from
 a file. Use `Memory.WindowStart` and `Memory.WindowSize` rather than `&H4000`: they are
 constants, worked out when compiling.

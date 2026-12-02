@@ -15324,7 +15324,7 @@ function ntcCompile(input_a, objOptions_a)
 		{
 			return 'ASSERT (ntc_free <= ntc_bss) || (ntc_free <= #4000) || (ntc_bss >= #8000), "' + strWhat_a + ': the arrays must stay out of #4000-#7FFF (Option Memory Paged: the window the pages run in)"';
 		}
-		return 'ASSERT (ntc_free <= #4000) || (ntc_start >= #8000) || NTC_WINHOLE, "' + strWhat_a + ': the program and its arrays must stay out of #4000-#7FFF (the window they run in) - declare it: Option Memory Paged &H4000, &H4000 (code may sit under it) or Option Memory Reserved &H4000, &H4000 (nothing does)"';
+		return 'ASSERT (ntc_free <= #4000) || (ntc_start >= #8000) || NTC_WINHOLE, "' + strWhat_a + ': the program and its arrays must stay out of #4000-#7FFF (the window they run in) - declare it: Option Memory Paged 1, &H4000, &H4000 (code may sit under it; Option Memory Safe ranges for what must stay in sight)"';
 	}
 	var strLen = '';
 	var arrZxnPageBanks = [];

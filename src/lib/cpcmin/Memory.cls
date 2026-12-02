@@ -19,8 +19,14 @@
 '   back to the other, so on 576K or less it is all one list.
 '   The class keeps its page tables from the program's end up (3 bytes a page: 6128 15
 '   bytes, 4MB 771), made by the first call - TableEnd() is the first byte after them.
-'   With no room below #4000 it keeps fewer pages. The program, and its stack, must be out
-'   of the window (Option Memory Reserved &H4000, &H4000), else Pages() = 0. Anything the program
+'   With no room below #4000 it keeps fewer pages.
+'   The window is declared, not reserved: Option Memory Paged 1, &H4000, &H4000. Code may sit
+'   under it (it is page 0); the variables, the arrays, the stack and whatever must stay in
+'   sight while a page is in go in Option Memory Safe ranges - the compiler names any part
+'   that is in the window and must not be. A program that ends below #4000 needs neither
+'   line. A program that reaches the window with no Paged line gets Pages() = 0. Option
+'   Memory Reserved is for memory kept free for another use (a second screen for double
+'   buffering, a load area) - not for the window. Anything the program
 '   reads or writes in the window (Poke, FileSystem.Load ...) goes to the page in it then.
 '
 ' Option Memory Heap Main   (the default on cpm and test; any platform)

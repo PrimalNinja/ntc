@@ -25,6 +25,10 @@ by component). docs/build-info.txt has every build in full; an entry here names 
       expansion RAM, not by drive letter - M: may be an M4 / XMAS drive; the probe must save and
       put back what it writes. CP/M Plus runs in C2: every page setting swaps all four blocks.)
 
+- 2026-11-28 The documents no longer tell a paging program to reserve the window (20261128-1):
+  `Option Memory Paged` for the window, `Option Memory Safe` for what must stay in sight,
+  `Option Memory Reserved` only for memory kept free for another use. The Memory class headers,
+  NTC.md, the user guide, the tutorial's paging pages, five examples and the compiler's hint.
 - 2026-11-27 Every platform in the IDE's list compiles a program that draws with Graphics
   (20261127-1): `Height()` on the CPC's, CP/M's and the Next's classes; a class for the Next's dot
   commands (the Spectrum's screen) and one that draws into memory for baremetal, test and pcw16.

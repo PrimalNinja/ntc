@@ -965,193 +965,193 @@ ntc_rg8:
 ; Inline assembly (#asm ... #endasm)
 ; ============================================================
 
-fn_memory_pages:		; function pages (asm keyword), Memory.cls line 69
-            pop hl		; Memory.cls 70
-            ld (mem_res), hl		; Memory.cls 71
-            ld hl, mem_pages		; Memory.cls 72
-            jp mem_go		; Memory.cls 73
+fn_memory_pages:		; function pages (asm keyword), Memory.cls line 75
+            pop hl		; Memory.cls 76
+            ld (mem_res), hl		; Memory.cls 77
+            ld hl, mem_pages		; Memory.cls 78
+            jp mem_go		; Memory.cls 79
 			ret			; end of #asm
 
-fn_memory_freepages:		; function freepages (asm keyword), Memory.cls line 79
-            pop hl		; Memory.cls 80
-            ld (mem_res), hl		; Memory.cls 81
-            ld hl, mem_freepages		; Memory.cls 82
-            jp mem_go		; Memory.cls 83
+fn_memory_freepages:		; function freepages (asm keyword), Memory.cls line 85
+            pop hl		; Memory.cls 86
+            ld (mem_res), hl		; Memory.cls 87
+            ld hl, mem_freepages		; Memory.cls 88
+            jp mem_go		; Memory.cls 89
 			ret			; end of #asm
 
-fn_memory_ramsize:		; function ramsize (asm keyword), Memory.cls line 89
-            pop hl		; Memory.cls 90
-            ld (mem_res), hl		; Memory.cls 91
-            ld hl, mem_ramsize		; Memory.cls 92
-            jp mem_go		; Memory.cls 93
+fn_memory_ramsize:		; function ramsize (asm keyword), Memory.cls line 95
+            pop hl		; Memory.cls 96
+            ld (mem_res), hl		; Memory.cls 97
+            ld hl, mem_ramsize		; Memory.cls 98
+            jp mem_go		; Memory.cls 99
 			ret			; end of #asm
 
-fn_memory_model:		; function model (asm keyword), Memory.cls line 99
-            pop hl		; Memory.cls 100
-            ld (mem_res), hl		; Memory.cls 101
-            ld hl, mem_model		; Memory.cls 102
-            jp mem_go		; Memory.cls 103
+fn_memory_model:		; function model (asm keyword), Memory.cls line 105
+            pop hl		; Memory.cls 106
+            ld (mem_res), hl		; Memory.cls 107
+            ld hl, mem_model		; Memory.cls 108
+            jp mem_go		; Memory.cls 109
 			ret			; end of #asm
 
-fn_memory_heapstart:		; function heapstart (asm keyword), Memory.cls line 125
-            pop hl		; Memory.cls 126
-            ld (mem_res), hl		; Memory.cls 127
-            ld hl, mem_heapstart		; Memory.cls 128
-            jp mem_go		; Memory.cls 129
+fn_memory_heapstart:		; function heapstart (asm keyword), Memory.cls line 131
+            pop hl		; Memory.cls 132
+            ld (mem_res), hl		; Memory.cls 133
+            ld hl, mem_heapstart		; Memory.cls 134
+            jp mem_go		; Memory.cls 135
 			ret			; end of #asm
 
-fn_memory_heapend:		; function heapend (asm keyword), Memory.cls line 134
-            pop hl		; Memory.cls 135
-            ld (mem_res), hl		; Memory.cls 136
-            ld hl, mem_heapend		; Memory.cls 137
-            jp mem_go		; Memory.cls 138
+fn_memory_heapend:		; function heapend (asm keyword), Memory.cls line 140
+            pop hl		; Memory.cls 141
+            ld (mem_res), hl		; Memory.cls 142
+            ld hl, mem_heapend		; Memory.cls 143
+            jp mem_go		; Memory.cls 144
 			ret			; end of #asm
 
-fn_memory_tableend:		; function tableend (asm keyword), Memory.cls line 145
-            pop hl		; Memory.cls 146
-            ld (mem_res), hl		; Memory.cls 147
-            ld hl, mem_tableend		; Memory.cls 148
-            jp mem_go		; Memory.cls 149
+fn_memory_tableend:		; function tableend (asm keyword), Memory.cls line 151
+            pop hl		; Memory.cls 152
+            ld (mem_res), hl		; Memory.cls 153
+            ld hl, mem_tableend		; Memory.cls 154
+            jp mem_go		; Memory.cls 155
 			ret			; end of #asm
 
-fn_memory_programstart:		; function programstart (asm keyword), Memory.cls line 157
-            pop hl		; Memory.cls 158
-            ld (mem_res), hl		; Memory.cls 159
-            ld hl, mem_progstart		; Memory.cls 160
-            jp mem_go		; Memory.cls 161
+fn_memory_programstart:		; function programstart (asm keyword), Memory.cls line 163
+            pop hl		; Memory.cls 164
+            ld (mem_res), hl		; Memory.cls 165
+            ld hl, mem_progstart		; Memory.cls 166
+            jp mem_go		; Memory.cls 167
 			ret			; end of #asm
 
-fn_memory_programend:		; function programend (asm keyword), Memory.cls line 166
-            pop hl		; Memory.cls 167
-            ld (mem_res), hl		; Memory.cls 168
-            ld hl, mem_progend		; Memory.cls 169
-            jp mem_go		; Memory.cls 170
+fn_memory_programend:		; function programend (asm keyword), Memory.cls line 172
+            pop hl		; Memory.cls 173
+            ld (mem_res), hl		; Memory.cls 174
+            ld hl, mem_progend		; Memory.cls 175
+            jp mem_go		; Memory.cls 176
 			ret			; end of #asm
 
-fn_memory_top:		; function top (asm keyword), Memory.cls line 175
-            pop hl		; Memory.cls 176
-            ld (mem_res), hl		; Memory.cls 177
-            ld hl, mem_top		; Memory.cls 178
-            jp mem_go		; Memory.cls 179
+fn_memory_top:		; function top (asm keyword), Memory.cls line 181
+            pop hl		; Memory.cls 182
+            ld (mem_res), hl		; Memory.cls 183
+            ld hl, mem_top		; Memory.cls 184
+            jp mem_go		; Memory.cls 185
 			ret			; end of #asm
 
-fn_memory_stacktop:		; function stacktop (asm keyword), Memory.cls line 184
-            pop hl		; Memory.cls 185
-            ld (mem_res), hl		; Memory.cls 186
-            ld hl, mem_stacktop		; Memory.cls 187
-            jp mem_go		; Memory.cls 188
+fn_memory_stacktop:		; function stacktop (asm keyword), Memory.cls line 190
+            pop hl		; Memory.cls 191
+            ld (mem_res), hl		; Memory.cls 192
+            ld hl, mem_stacktop		; Memory.cls 193
+            jp mem_go		; Memory.cls 194
 			ret			; end of #asm
 
-fn_memory_map:		; function map (asm keyword), Memory.cls line 195
-            pop hl		; Memory.cls 196
-            ld e, (hl)		; Memory.cls 197
-            inc hl		; Memory.cls 198
-            ld d, (hl)		; Memory.cls 199
-            ld (mem_a1), de		; Memory.cls 200
-            pop hl		; Memory.cls 201
-            ld e, (hl)		; Memory.cls 202
-            inc hl		; Memory.cls 203
-            ld d, (hl)		; Memory.cls 204
-            ld (mem_a2), de		; Memory.cls 205
-            pop hl		; Memory.cls 206
-            ld (mem_res), hl		; Memory.cls 207
-            ld hl, mem_map		; Memory.cls 208
-            jp mem_go0		; Memory.cls 209
+fn_memory_map:		; function map (asm keyword), Memory.cls line 201
+            pop hl		; Memory.cls 202
+            ld e, (hl)		; Memory.cls 203
+            inc hl		; Memory.cls 204
+            ld d, (hl)		; Memory.cls 205
+            ld (mem_a1), de		; Memory.cls 206
+            pop hl		; Memory.cls 207
+            ld e, (hl)		; Memory.cls 208
+            inc hl		; Memory.cls 209
+            ld d, (hl)		; Memory.cls 210
+            ld (mem_a2), de		; Memory.cls 211
+            pop hl		; Memory.cls 212
+            ld (mem_res), hl		; Memory.cls 213
+            ld hl, mem_map		; Memory.cls 214
+            jp mem_go0		; Memory.cls 215
 			ret			; end of #asm
 
-fn_memory_allocpage:		; function allocpage (asm keyword), Memory.cls line 218
-            pop hl		; Memory.cls 219
-            ld e, (hl)		; Memory.cls 220
-            inc hl		; Memory.cls 221
-            ld d, (hl)		; Memory.cls 222
-            ld (mem_a1), de		; Memory.cls 223
-            pop hl		; Memory.cls 224
-            ld (mem_res), hl		; Memory.cls 225
-            ld hl, mem_allocpage		; Memory.cls 226
-            jp mem_go		; Memory.cls 227
+fn_memory_allocpage:		; function allocpage (asm keyword), Memory.cls line 224
+            pop hl		; Memory.cls 225
+            ld e, (hl)		; Memory.cls 226
+            inc hl		; Memory.cls 227
+            ld d, (hl)		; Memory.cls 228
+            ld (mem_a1), de		; Memory.cls 229
+            pop hl		; Memory.cls 230
+            ld (mem_res), hl		; Memory.cls 231
+            ld hl, mem_allocpage		; Memory.cls 232
+            jp mem_go		; Memory.cls 233
 			ret			; end of #asm
 
-fn_memory_alloc:		; function alloc (asm keyword), Memory.cls line 276
-            pop hl		; Memory.cls 277
-            ld e, (hl)		; Memory.cls 278
-            inc hl		; Memory.cls 279
-            ld d, (hl)		; Memory.cls 280
-            ld (mem_a1), de		; Memory.cls 281
-            pop hl		; Memory.cls 282
-            ld (mem_res), hl		; Memory.cls 283
-            ld hl, mem_alloc		; Memory.cls 284
-            jp mem_go4		; Memory.cls 285
+fn_memory_alloc:		; function alloc (asm keyword), Memory.cls line 282
+            pop hl		; Memory.cls 283
+            ld e, (hl)		; Memory.cls 284
+            inc hl		; Memory.cls 285
+            ld d, (hl)		; Memory.cls 286
+            ld (mem_a1), de		; Memory.cls 287
+            pop hl		; Memory.cls 288
+            ld (mem_res), hl		; Memory.cls 289
+            ld hl, mem_alloc		; Memory.cls 290
+            jp mem_go4		; Memory.cls 291
 			ret			; end of #asm
 
-fn_memory_free:		; function free (asm keyword), Memory.cls line 292
-            pop hl		; Memory.cls 293
-            ld (mem_a1), hl		; Memory.cls 294
-            pop hl		; Memory.cls 295
-            ld (mem_res), hl		; Memory.cls 296
-            ld hl, mem_free		; Memory.cls 297
-            jp mem_go		; Memory.cls 298
+fn_memory_free:		; function free (asm keyword), Memory.cls line 298
+            pop hl		; Memory.cls 299
+            ld (mem_a1), hl		; Memory.cls 300
+            pop hl		; Memory.cls 301
+            ld (mem_res), hl		; Memory.cls 302
+            ld hl, mem_free		; Memory.cls 303
+            jp mem_go		; Memory.cls 304
 			ret			; end of #asm
 
-fn_memory_largest:		; function largest (asm keyword), Memory.cls line 304
-            pop hl		; Memory.cls 305
-            ld (mem_res), hl		; Memory.cls 306
-            ld hl, mem_largest		; Memory.cls 307
-            jp mem_go		; Memory.cls 308
+fn_memory_largest:		; function largest (asm keyword), Memory.cls line 310
+            pop hl		; Memory.cls 311
+            ld (mem_res), hl		; Memory.cls 312
+            ld hl, mem_largest		; Memory.cls 313
+            jp mem_go		; Memory.cls 314
 			ret			; end of #asm
 
-fn_memory_pageof:		; function pageof (asm keyword), Memory.cls line 314
-            pop hl		; Memory.cls 315
-            ld (mem_a1), hl		; Memory.cls 316
-            pop hl		; Memory.cls 317
-            ld (mem_res), hl		; Memory.cls 318
-            ld hl, mem_pageof		; Memory.cls 319
-            jp mem_go		; Memory.cls 320
+fn_memory_pageof:		; function pageof (asm keyword), Memory.cls line 320
+            pop hl		; Memory.cls 321
+            ld (mem_a1), hl		; Memory.cls 322
+            pop hl		; Memory.cls 323
+            ld (mem_res), hl		; Memory.cls 324
+            ld hl, mem_pageof		; Memory.cls 325
+            jp mem_go		; Memory.cls 326
 			ret			; end of #asm
 
-fn_memory_address:		; function address (asm keyword), Memory.cls line 326
-            pop hl		; Memory.cls 327
-            ld (mem_a1), hl		; Memory.cls 328
-            pop hl		; Memory.cls 329
-            ld (mem_res), hl		; Memory.cls 330
-            ld hl, mem_address		; Memory.cls 331
-            jp mem_go		; Memory.cls 332
+fn_memory_address:		; function address (asm keyword), Memory.cls line 332
+            pop hl		; Memory.cls 333
+            ld (mem_a1), hl		; Memory.cls 334
+            pop hl		; Memory.cls 335
+            ld (mem_res), hl		; Memory.cls 336
+            ld hl, mem_address		; Memory.cls 337
+            jp mem_go		; Memory.cls 338
 			ret			; end of #asm
 
-fn_memory_readword:		; function readword (asm keyword), Memory.cls line 350
-            pop hl		; Memory.cls 351
-            ld (mem_a1), hl		; Memory.cls 352
-            pop hl		; Memory.cls 353
-            ld (mem_res), hl		; Memory.cls 354
-            ld hl, mem_readword		; Memory.cls 355
-            jp mem_go		; Memory.cls 356
+fn_memory_readword:		; function readword (asm keyword), Memory.cls line 356
+            pop hl		; Memory.cls 357
+            ld (mem_a1), hl		; Memory.cls 358
+            pop hl		; Memory.cls 359
+            ld (mem_res), hl		; Memory.cls 360
+            ld hl, mem_readword		; Memory.cls 361
+            jp mem_go		; Memory.cls 362
 			ret			; end of #asm
 
-fn_memory_writeword:		; sub writeword (asm keyword), Memory.cls line 375
-            pop hl		; Memory.cls 376
-            ld (mem_a1), hl		; Memory.cls 377
-            pop hl		; Memory.cls 378
-            ld e, (hl)		; Memory.cls 379
-            inc hl		; Memory.cls 380
-            ld d, (hl)		; Memory.cls 381
-            ld (mem_a2), de		; Memory.cls 382
-            ld hl, mem_writeword		; Memory.cls 383
-            jp mem_go0		; Memory.cls 384
+fn_memory_writeword:		; sub writeword (asm keyword), Memory.cls line 381
+            pop hl		; Memory.cls 382
+            ld (mem_a1), hl		; Memory.cls 383
+            pop hl		; Memory.cls 384
+            ld e, (hl)		; Memory.cls 385
+            inc hl		; Memory.cls 386
+            ld d, (hl)		; Memory.cls 387
+            ld (mem_a2), de		; Memory.cls 388
+            ld hl, mem_writeword		; Memory.cls 389
+            jp mem_go0		; Memory.cls 390
 			ret			; end of #asm
 
-fn_memory_copy:		; function copy (asm keyword), Memory.cls line 392
-            pop hl		; Memory.cls 393
-            ld (mem_a1), hl		; Memory.cls 394
-            pop hl		; Memory.cls 395
-            ld (mem_a2), hl		; Memory.cls 396
-            pop hl		; Memory.cls 397
-            ld e, (hl)		; Memory.cls 398
-            inc hl		; Memory.cls 399
-            ld d, (hl)		; Memory.cls 400
-            ld (mem_a3), de		; Memory.cls 401
-            pop hl		; Memory.cls 402
-            ld (mem_res), hl		; Memory.cls 403
-            ld hl, mem_copy		; Memory.cls 404
-            jp mem_go		; Memory.cls 405
+fn_memory_copy:		; function copy (asm keyword), Memory.cls line 398
+            pop hl		; Memory.cls 399
+            ld (mem_a1), hl		; Memory.cls 400
+            pop hl		; Memory.cls 401
+            ld (mem_a2), hl		; Memory.cls 402
+            pop hl		; Memory.cls 403
+            ld e, (hl)		; Memory.cls 404
+            inc hl		; Memory.cls 405
+            ld d, (hl)		; Memory.cls 406
+            ld (mem_a3), de		; Memory.cls 407
+            pop hl		; Memory.cls 408
+            ld (mem_res), hl		; Memory.cls 409
+            ld hl, mem_copy		; Memory.cls 410
+            jp mem_go		; Memory.cls 411
 			ret			; end of #asm
 
 

@@ -119,9 +119,11 @@ same assembly, so every label is shared and nothing is linked at load time.
 #FFFF +--------------------------------------------+
 ```
 
-The program and its stack must stay out of `#4000-#7FFF` for RAM pages to work
-(`Option Reserve &H4000, &H4000` checks it): a program that reaches into the window gets
-`Memory.Pages() = 0`. Overlay classes and pages add that reserve themselves.
+The window is declared with `Option Memory Paged 1, &H4000, &H4000` (not reserved): code may sit
+under it as page 0, and what must stay in sight while a page is in - variables, arrays, the stack,
+the stubs - goes in `Option Memory Safe` ranges. A program that reaches into the window with no
+Paged line gets `Memory.Pages() = 0`. `Option Memory Reserved` is for memory kept free for
+another use (a second screen, a load area).
 
 ### 3.2 CPC, `Option Library ROM`
 

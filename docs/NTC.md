@@ -885,8 +885,9 @@ when they don't fit below #4000. `AllocPage` / `FreePage`, `SelectPage`, `Map(fi
 count)`, a heap in D pages (`Alloc` / `Free`, far pointers as Longs: page in the high word).
 `Copy` goes through the 2K buffer FileSystem uses (`ntc_buf`), so page to page works with
 one window. The page in the window is kept in `mem_cur`, written before the port, for a
-future interrupt handler to put back. The program and its stack must be out of the window
-(`Option Reserve &H4000, &H4000`), else `Pages() = 0`. cpm: no pages. Code: `ntc_lib.asm`
+future interrupt handler to put back. The window is declared, not reserved: `Option Memory Paged 1, &H4000, &H4000` (code may sit
+under it as page 0; what must stay in sight goes in `Option Memory Safe` ranges). A program that
+reaches the window with no Paged line gets `Pages() = 0`; one that ends below #4000 needs no line. cpm: no pages. Code: `ntc_lib.asm`
 sections `ntc_memcore`, `ntc_mem` (two, one per scheme), `ntc_memcopy`, `ntc_buf2k`;
 `bas/memmap.bas` draws the map. *maxpages* becomes `NTC_MEMBANKS equ` (the banks probed, and
 the size of the fixed bank data). **Whole banks**: list 6, type B (`mem_kinds` "--CDIUB";
@@ -1151,7 +1152,7 @@ About 90 T against about 205 T through the stubs.
   is, its BASIC name, file and line (`Save .map` in the GUI, `--map=file` in cli.js). It is
   made fresh each time, nothing to maintain; use it to find a label in an emulator or
   debugger.
-- **Window data**: in a program built round the window (`Option Reserve &H4000, &H4000`), the
+- **Window data**: in a program built round the window (`Option Memory Paged` with nothing under it), the
   lines of `#asm` blocks between `; @window` and `; @endwindow` are put in the window hole
   itself, from #4000 (a sjasmplus macro, `ntc_windata`, expanded by the guard that skips the
   hole; a program that ends below #4000 gets them after `ntc_end`, and the file then ends at

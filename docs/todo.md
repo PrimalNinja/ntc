@@ -481,11 +481,9 @@ builds 20261105-1 to 20261126-1 in build-info.txt; each names the build it comes
 - [ ] test on a real CPC (both modes, Turbo On / Off)
 
 ## 43 NTC.md, userguide.md, tutorial/, architecture.md
-- [ ] (20261126-2) "Reserve &H4000 for paging" is still what the tutorial pages (9.x, 12.x, 13.x)
-      and parts of the user guide show for programs that switch pages by hand
-      (Memory.SelectPage). Those programs run their own main code while a page is in, so only a
-      Reserved window keeps them right; the documents were not rewritten to Paged + Safe
-      (20261116-5)
+- [ ] (20261128-1) the tutorial has no worked example of a paging program over 16K laid out
+      with `Option Memory Paged` + `Option Memory Safe` + `Option Page` classes (the small
+      examples all end below #4000)
 - [ ] (20261126-2) the tutorial has no page for any platform that is not a Z80, nor for the
       Natural flavour, the Loader class, ROMDiscFS, Option Lot; a machine's own document has it
 

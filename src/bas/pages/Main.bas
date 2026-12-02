@@ -28,7 +28,7 @@ Option ROM Enable 7                ' RUN" drops AMSDOS: start it again, the page
 #If NTC_CPCFW Then
 Option ROM Enable 7
 #End If
-Option Memory Reserved &H4000, &H4000     ' the program stays out of the window the pages run in
+Option Memory Paged 1, &H4000, &H4000     ' the window the pages run in
 
 Title.Show
 Level1.Play
