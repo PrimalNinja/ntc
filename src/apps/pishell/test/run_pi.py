@@ -5,15 +5,15 @@
 # run_pi.py - the Pi balls test run with no CPC and no link: the program on NTC's Z80 core
 # (cpcrun), the CPLink's ports bridged to a cosd started on a TCP link, the Pi's STATE asked at
 # the end: the twelve balls must be on the Pi, moving and animating. Proves Pi.cls's frames and
-# hwlib's model on the Pi.   python3 src/hwlib/tests/cpc_pi/run_pi.py   (COS_PI= cyborg-os/pi)
+# hwlib's model on the Pi.   python3 src/hwlib/tests/cpc_pi/run_pi.py   (COS_PI= the Cyborg Pi folder; default: cyborg-pi beside ntc)
 # (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 import os, sys, socket, subprocess, time, select
-HERE = '/home/claude/ntc3/src/hwlib/tests/cpc_pi'
+HERE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'hwlib', 'tests', 'cpc_pi'))    # <--- CHANGED (was a fixed path on one machine)
 TILES = os.environ.get('PI_TEST') == 'tiles'
 NTC = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 sys.path.insert(0, os.path.join(NTC, 'test'))
 import cpcrun
-COS_PI = os.environ.get('COS_PI', os.path.join(NTC, '..', 'cos', 'pi'))
+COS_PI = os.environ.get('COS_PI', os.path.join(NTC, '..', 'cyborg-pi'))    # <--- CHANGED (was ../cos/pi)
 PORT = 7415
 store = '/tmp/hwlib-pi-store'; subprocess.run(['rm', '-rf', store]); os.makedirs(os.path.join(store, 'HWLIB', 'GRAPHICS', 'V9990'), exist_ok=True)
 os.makedirs(os.path.join(store, 'PISHELL', 'GRAPHICS', 'V9990'), exist_ok=True); os.makedirs(os.path.join(store, 'PISHELL', 'GAMES', 'TERRASTR'), exist_ok=True)
@@ -30,7 +30,7 @@ def pump():
             inq.extend(b); recv_all.extend(b)
     except BlockingIOError: pass
 # compile and assemble as cpcrun's main does
-bas = '/home/claude/ntc3/src/apps/pishell/Main.bas'; asm = bas[:-4] + '.asm'
+bas = os.path.join(NTC, 'src', 'apps', 'pishell', 'Main.bas'); asm = bas[:-4] + '.asm'    # <--- CHANGED (was a fixed path on one machine)
 r = subprocess.run(['node', os.path.join(NTC, 'test', 'cli.js'), bas, '--platform=cpcfw'], capture_output=True, text=True)
 open(asm, 'w').write(r.stdout)
 b, syms = cpcrun.assemble(asm)

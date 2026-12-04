@@ -5,8 +5,8 @@
 '   Left        the folder above          D   delete the file (Y to confirm)
 '   C           copy the file to the CPC's disc (its name)   U  upload a disc file (the name asked)
 '   R           refresh       Q   quit
-' The store's folders are the categories as Streamer sees them: GRAPHICS/V9990/..., MUSIC/MP3/...,
-' GAMES/... - whatever an installer put there.
+' The store is the same tree the cyborgpi ROM shows as PI: - a folder for each game (its assets)
+' and whatever other folders and files are kept there.
 ' (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 Option Explicit
 Const MAXE = 60

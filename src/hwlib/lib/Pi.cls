@@ -209,9 +209,9 @@ End Function
 ' ---- the layers (the Next's: a tile layer over a bitmap, under the sprites)
 ' Tiles a, count: tile definitions 0 on from count tiles at a (the profile's format: v9990 / zxn / md
 ' 8 x 8 4-bit, 32 bytes a tile); TilesTag "tag": from a file in the Pi's store instead (an installer
-' put it there: GRAPHICS:V9990/TILES through Streamer, or from a PC) - the Pi also loads a profile's
-' GRAPHICS/<PROFILE>/TILES by itself when the display opens, so a game that installed its tiles
-' needs neither
+' put it there: a |COPY to PI: through the cyborgpi ROM, or from a PC). The vdp.js this class was
+' written for also loads a profile's GRAPHICS/<PROFILE>/TILES by itself when the display opens (the
+' older layout: assets are a game's now, in the folder named after it - Cyborg Pi's docs/model.md)
 Public Sub Tiles(ByVal a As Integer, ByVal count As Integer)
   Dim i As Integer, n As Integer, s As String Max 16
   s = "TILES 0"

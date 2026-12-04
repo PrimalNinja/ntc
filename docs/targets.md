@@ -87,7 +87,7 @@ see the gaps). Measured by capability, not method count.
 | `towns` | `Vdp`, `Keys`, `Pcm`, `Memory` | 256 x 240, 2 layers of 32768 colours: sprites, a backdrop in 4 scrolled bands, words; ADPCM music and 4 channels of effects (the RF5C68); no tile layers, no files, no CD (`docs/towns.md`) |
 | `m65` | `Vic`, `Joy`, `Sid` | the screen, the palette, sprites, stamps, boxes, a star field; joysticks; the SIDs (`docs/m65.md`) |
 | `zxn` | `Graphics` (10), `Stream` | lines on Layer 2 (320 x 200, double buffered) in the library; hardware sprites, Layer 2 polygons and the palette are the game library's `Zxn` class (`src/hwlib/lib`) and NTC3D's `Nx` (`src/ntc3d`), which a project adds itself |
-| `cpm`, `cyborgos`, `cyborgoshh` | (inherited `Graphics`) | CyborgOS really draws via the **Pi/RVDU streamer**, not a per-platform class |
+| `cpm`, `cyborgos`, `cyborgoshh` | (inherited `Graphics`) | CyborgOS really draws through **the Pi (Cyborg Pi) or RVDU**, not a per-platform class |
 | `colecovision` | `VDP`, `Graphics` | the SC-3000's `VDP` class (the same TMS9918A at `#BE`/`#BF`) and lines on Screen 2; no console classes |
 | `neogeo`, `neocd` | `Vdp`, `Keys`, `Pad`, `Pcm`, `Psg`, `Fm`, `Cdda`, `Sound` | sprites (a table of 128, any sprite straight), a backdrop of sprites in four scrolled bands, palettes, the fix layer's cells; ADPCM music and samples, the SSG, FM registers (`docs/neogeo.md` section 3) |
 | `amiga` | `Graphics`, `Memory`, `Keys`, `Loader` | lines on the console's bitplane; no sprite, blitter or sound classes yet; blocks of chip and other RAM, keys held and two joysticks, files off the game's discs (one to four drives, discs changed) (`docs/amiga.md`) |
@@ -121,8 +121,8 @@ Since 20261126-6 the line class of the CPC and the Next is on these too (BASIC: 
 
 - `zxn`: hardware sprites and the tilemap as a game layer are in the game library's `Zxn` class,
   not in the platform's own library.
-- `cyborgos` graphics completeness isn't in this table - its path is the Pi/RVDU streamer
-  (`streamer/`, `pi-bridge.md`).
+- `cyborgos` graphics completeness isn't in this table - its path is the Pi (Cyborg Pi) or RVDU
+  (Cyborg Pi's `clients/unidos`, `pi-bridge.md`).
 - `amiga` and `ep128` are first stages: memory, keys and (the Amiga) files, no graphics or sound
   classes. The Amiga's are the next ones wanted (a `Vdp` and a `Pcm` in the other 68000 machines'
   shapes).

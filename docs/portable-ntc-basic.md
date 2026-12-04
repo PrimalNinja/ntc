@@ -340,7 +340,8 @@ Move n, dx, dy  Bounds x0, y0, x1, y1  Frame  X(n)  Y(n)  HitBox n, x, y, w, h  
     installer stores the assets in it under tags like `<gamename>/<sprites>`.
   - When the game runs, the CPC loads them by tag with small instructions that parallel the
     Next's: `Pi.PatternTag`, `Pi.TilesTag`, `Pi.Layer2Tag`.
-  - A profile's `GRAPHICS/<PROFILE>/PATTERNS`, `TILES`, `LAYER2` and `PALETTE` load by
+  - (As Pi.cls is today. Cyborg Pi's docs/model.md has the design now: assets are a game's, in
+    `pi:<gamename>/`.) A profile's `GRAPHICS/<PROFILE>/PATTERNS`, `TILES`, `LAYER2` and `PALETTE` load by
     themselves when the display opens.
   - So the CPC sends only short commands, and the Pi does the heavy lifting.
 - **Maths and 3D:** Float's coprocessor op (answered by the vCPC today; by C0 on a CPC to come)

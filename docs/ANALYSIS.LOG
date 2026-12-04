@@ -343,3 +343,24 @@ Corrections to the entry above - two of its claims were wrong:
 - files: src/lib/*/Memory.cls (12), src/js/ntc_compiler.js (one message), src/bas/{overlays,pages}/Main.bas,
   src/bas/{memmap,lists,sorttime}.bas, docs (NTC, userguide, architecture, requirements, ep128, tutorial
   x10, todo, done, build-info, ANALYSIS.LOG), README.md, js/ntc_lib.js, js/ntc_examples.js, hosted/
+
+## 2026-12-02T23:35Z - claude-fable-5-2 (the configured model for this session) - the Pi side is Cyborg Pi
+- Julian made the Pi side its own project (cyborg-pi) with Streamer and the NTC PI DEMOS as its clients. NTC's part (20261203-1): pi-bridge.md, targets.md, a note in streamer/README.md (the folder left as it was - not removed without his say), the three run_pi.py defaults, and the four stray files of 28 November out of src/bas.
+- Ran: the three run_pi.py against Cyborg Pi 20261203-1 with the new default; tools/hosted/build.js for the stamp.
+- files: docs/pi-bridge.md, docs/targets.md, docs/build-info.txt, docs/ANALYSIS.LOG, streamer/README.md, src/hwlib/tests/cpc_pi/run_pi.py, src/hwlib/tests/cpc_pi_tiles/run_pi.py, src/apps/pishell/test/run_pi.py, src/bas (4 files removed), hosted/
+
+## 2026-12-02T23:50Z - claude-fable-5-2 (the configured model for this session) - the Pi design noted in NTC's documents
+- Julian's design for the Pi side (Cyborg Pi's docs/model.md) and the name cyborgpi carried into pi-bridge.md, portable-ntc-basic.md and potentjs-gaps.md (20261203-2). Pi.cls left as it is and said to be so. PISHELL's listing checked against Cyborg Pi 20261203-2: 3 entries.
+- files: docs/pi-bridge.md, docs/portable-ntc-basic.md, docs/potentjs-gaps.md, docs/build-info.txt, docs/ANALYSIS.LOG, hosted/
+
+## 2026-12-03T01:52Z - claude-fable-5-2 (the configured model for this session) - streamer/ out of NTC
+- Julian: NTC should not have the streamer folder. Removed (87 files, the 2 November copy); checked first that nothing outside it named it (source, tests, tools, build, hosted). 20261203-3.
+- files: streamer/ (removed), docs/build-info.txt, docs/ANALYSIS.LOG, hosted/
+
+## 2026-12-03T01:55Z - claude-fable-5-2 (the configured model for this session) - Streamer remarks in the source
+- Julian: the folder was not a library; fix the remarks. Three headers (edit, pishell, Pi.cls) and EDIT's on-screen status line now name cyborgpi and PI:. Both apps compiled after (cpcfw). 20261203-4.
+- files: src/apps/edit/Main.bas, src/apps/pishell/Main.bas, src/hwlib/lib/Pi.cls, docs/build-info.txt, docs/ANALYSIS.LOG, hosted/
+
+## 2026-12-04T17:45Z - claude-fable-5-2 (the configured model for this session) - local storage out of the IDE
+- Julian asked whether NTC saves projects like Cyborg Analyser (one .json, nothing else). It did, plus a copy of the open project in the browser's local storage (key tinyz80b_project) that no document recorded a reason for. Removed on his word (20261205-1): the function, its seven calls, the start-up read. Checked in Chromium on hosted/: the page opens on the example, an edit does not survive a reload, local storage stays empty, Save project's .json opens again by drop; guiplatforms 33 of 33.
+- files: src/js/ntc_gui.js, hosted/, docs/build-info.txt, docs/ANALYSIS.LOG

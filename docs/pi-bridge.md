@@ -1,9 +1,31 @@
-# NTC BASIC and the Pi - how a program uses CyborgOS for the Pi
+# NTC BASIC and the Pi - how a program uses Cyborg Pi
 
-The Pi (cyborg-os/pi: cosd with its services, docs/cyborgos-pi.md there for the protocol and
-the services, docs/cyborgos-vdp.md for the VDP) is a coprocessor behind a link. An NTC BASIC
-program reaches it in one of three ways; this document is the NTC side. Streamer's own document
-(streamer/docs/pi-bridge.md) is the Locomotive BASIC side.
+The Pi (Cyborg Pi, the cyborg-pi project - it was cyborg-os/pi: cosd with its services, its
+docs/cyborgos-pi.md for the protocol and the services, its docs/cyborgos-vdp.md for the VDP) is a
+coprocessor behind a link. An NTC BASIC
+program reaches it in one of three ways; this document is the NTC side. cyborgpi's own document
+(cyborg-pi/clients/unidos/docs/pi-bridge.md) is the Locomotive BASIC side. cyborgpi is Cyborg Pi's
+now (its ROM is cyborgpi.rom); the fifteen NTC test programs for the Pi are there too
+(cyborg-pi/clients/ntc/examples).
+
+## 0. The design now (2026-12-03), and what here is older
+
+Cyborg Pi's docs/model.md sets out what a client sees on the Pi: a game's assets
+(`pi:<gamename>/<file>`, its sprite files in the game's R and S folders), storage (the same tree,
+used as a filesystem), dumb devices (a stream in, nothing kept: the display is chosen and
+configured through one) and the Pi's shell, with stateful commands going to one command line.
+
+NTC's Pi class is from before that and is as it was:
+
+- It drives the first set of VDP opcodes (SPR, POS, VEL, ANIM, SEQ, PLAY, tiles, scroll): sprites
+  the Pi runs by itself. The sprite-file set (USE, SHOW, MOVE, HITS, ANIMATE ...) is not in Pi.cls.
+- Its assets go by a store tag (`PatternTag`, `TilesTag`, `Layer2Tag`) or load by themselves from
+  `GRAPHICS/<PROFILE>/...` when the display opens. Under the design there is no such place: assets
+  are a game's, in the folder named after the game.
+- `HitBox` (opcode 10) and `Hit(n, m)` are in Pi.cls; the vdp.js in Cyborg Pi 20261203-2 has
+  neither.
+
+Sections 2 and 3 below describe Pi.cls as it is.
 
 ## 1. The three doors
 
@@ -64,8 +86,8 @@ emitters. docs/potentjs-gaps.md keeps the list.
 ## 3. Assets on the Pi
 
 Patterns go up once through Pattern (128 bytes each over the link) or, better, are put in the
-Pi's store once (STORE PUT GAMES/NAME/SPRITES.BIN from a PC with cosctl, or through Streamer's
-STORE: device to come) and named: the PATTERNS request takes a tag. Pi.cls's Pattern sends bytes;
+Pi's store once (STORE PUT NAME/SPRITES.BIN from a PC with cosctl, or a |COPY to cyborgpi's PI:
+device, `pi:name/sprites.bin`) and named: the PATTERNS request takes a tag. Pi.cls's Pattern sends bytes;
 a PatternTag n, "tag" that names them is to come.
 
 ## 4. The protocol, if a program speaks it itself

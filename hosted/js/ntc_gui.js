@@ -111,18 +111,6 @@ function ntcFreeName(strBase_a, strExt_a)
 	return strBase_a + intN + strExt_a;
 }
 
-function ntcSaveLocal()
-{
-	try
-	{
-		window.localStorage.setItem('tinyz80b_project', JSON.stringify({ name: m_objProject.name, files: m_objProject.files, sel: m_strSelId, mode: $('#ge-mode').val(), platform: $('#ge-platform').val() }));		// storage key kept from the old name so saved projects still load
-	}
-	catch (objError)
-	{
-		// storage not available, nothing to do
-	}
-}
-
 function ntcSetProject(strName_a, arrFiles_a)
 {
 	var intI = 0;
@@ -139,7 +127,6 @@ function ntcSetProject(strName_a, arrFiles_a)
 	$('#ge-projectname').text(m_objProject.name);
 	ntcSelect(m_objProject.files[0].id);
 	ntcRefreshList();
-	ntcSaveLocal();
 	ntcRecompile();
 }
 
@@ -157,7 +144,6 @@ function ntcSelect(strId_a)
 	$('#ge-filename').text('- ' + objFile.name);
 	ntcMarkSelected();
 	ntcRefreshProcs();
-	ntcSaveLocal();
 }
 
 // listRenderer keeps its own selection; show ours
@@ -309,7 +295,6 @@ function ntcOperation(strOperation_a)
 	}
 
 	ntcRefreshList();
-	ntcSaveLocal();
 	ntcRecompile();
 }
 
@@ -463,7 +448,6 @@ function ntcAddFiles(objFileList_a)
 					ntcSelect(objLast.id);
 				}
 				ntcRefreshList();
-				ntcSaveLocal();
 				ntcRecompile();
 			}
 		};
@@ -699,7 +683,6 @@ function ntcCopy()
 function ntcInit()
 {
 	var intI = 0;
-	var objSaved = null;
 	var objSelect = $('#ge-example');
 	var arrStart = [];
 
@@ -707,15 +690,6 @@ function ntcInit()
 	for (intI = 0; intI < NTC_EXAMPLES.length; intI++)
 	{
 		objSelect.append($('<option></option>').val(intI).text(NTC_EXAMPLES[intI].name));
-	}
-
-	try
-	{
-		objSaved = JSON.parse(window.localStorage.getItem('tinyz80b_project') || 'null');
-	}
-	catch (objError)
-	{
-		objSaved = null;
 	}
 
 	m_objInput = new textEditor(api, 'ge-input',
@@ -743,7 +717,6 @@ function ntcInit()
 					ntcRefreshList();
 				}
 			}
-			ntcSaveLocal();
 			ntcRecompile();
 		}
 	});
@@ -797,30 +770,10 @@ function ntcInit()
 		}
 	});
 
-	if ((objSaved !== null) && (objSaved.files instanceof Array) && (objSaved.files.length > 0))
-	{
-		if (objSaved.mode)
-		{
-			$('#ge-mode').val(objSaved.mode);
-		}
-		if (objSaved.platform)
-		{
-			$('#ge-platform').val(objSaved.platform);
-		}
-		ntcSetProject(objSaved.name, objSaved.files);
-		for (intI = 0; intI < objSaved.files.length; intI++)
-		{
-			if (objSaved.files[intI].id === objSaved.sel)
-			{
-				ntcSelect(m_objProject.files[intI].id);
-			}
-		}
-	}
-	else
-	{
-		arrStart = NTC_EXAMPLES[0].files;
-		ntcSetProject('guide', arrStart);
-	}
+	// the page always opens on the start-up example: a project lives only in the .json that
+	// Save project writes (no copy is kept in the browser's storage)		// <--- CHANGED
+	arrStart = NTC_EXAMPLES[0].files;
+	ntcSetProject('guide', arrStart);
 
 	objSelect.on('change', function()
 	{
@@ -855,11 +808,7 @@ function ntcInit()
 	$('#ge-saveproject').on('click', ntcSaveProject);
 
 	$('#ge-library, #ge-comments, #ge-hidelib, #ge-amsdos').on('change', ntcRecompile);
-	$('#ge-mode, #ge-platform').on('change', function()
-	{
-		ntcSaveLocal();
-		ntcRecompile();
-	});
+	$('#ge-mode, #ge-platform').on('change', ntcRecompile);		// <--- CHANGED
 	$('#ge-org').on('input change', ntcRecompile);
 	$('#ge-save').on('click', function()
 	{

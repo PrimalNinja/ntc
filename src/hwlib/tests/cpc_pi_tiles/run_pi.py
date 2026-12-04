@@ -1,7 +1,7 @@
 # run_pi.py - the Pi balls test run with no CPC and no link: the program on NTC's Z80 core
 # (cpcrun), the CPLink's ports bridged to a cosd started on a TCP link, the Pi's STATE asked at
 # the end: the twelve balls must be on the Pi, moving and animating. Proves Pi.cls's frames and
-# hwlib's model on the Pi.   python3 src/hwlib/tests/cpc_pi/run_pi.py   (COS_PI= cyborg-os/pi)
+# hwlib's model on the Pi.   python3 src/hwlib/tests/cpc_pi/run_pi.py   (COS_PI= the Cyborg Pi folder; default: cyborg-pi beside ntc)
 # (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 import os, sys, socket, subprocess, time, select
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -9,7 +9,7 @@ TILES = os.environ.get('PI_TEST') == 'tiles'
 NTC = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 sys.path.insert(0, os.path.join(NTC, 'test'))
 import cpcrun
-COS_PI = os.environ.get('COS_PI', os.path.join(NTC, '..', 'cos', 'pi'))
+COS_PI = os.environ.get('COS_PI', os.path.join(NTC, '..', 'cyborg-pi'))    # <--- CHANGED (was ../cos/pi)
 PORT = 7415
 store = '/tmp/hwlib-pi-store'; subprocess.run(['rm', '-rf', store]); os.makedirs(os.path.join(store, 'HWLIB', 'GRAPHICS', 'V9990'), exist_ok=True)
 open(os.path.join(store, 'HWLIB', 'GRAPHICS', 'V9990', 'TILES'), 'wb').write(bytes([0x11, 0x22, 0x33, 0x44] * 8 * 4))   # 4 tiles, 8 x 8 4-bit

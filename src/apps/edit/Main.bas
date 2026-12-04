@@ -1,6 +1,6 @@
 ' EDIT - a plain text editor for the CPC (NTC BASIC, cpcfw: a native program, or a CyborgOS slot).
 ' Mode 2, 80 columns, up to 100 lines of 78 (an 8K file). Files by any path the disc system knows: with
-' UniDOS and Streamer, STORE:NAME.BAS (and GRAPHICS:, MUSIC: ...) is the Pi - so this edits on
+' UniDOS and the cyborgpi ROM fitted, PI:NAME.BAS is a file on the Pi - so this edits on
 ' the Pi from the CPC. Keys: arrows; typing inserts; DEL deletes left, CLR at the cursor; Return
 ' splits a line; Control + S save (the name asked), Control + L load, Control + N new,
 ' Control + Q quit; Control + E end of line, Control + A its start; Copy = Page down, Tab = Page
@@ -116,7 +116,7 @@ End Sub
 ' ---- start
 StdIO.Mode 2
 NewFile
-Status "EDIT - ^S save  ^L load  ^N new  ^Q quit   (a path: STORE:NAME.TXT is the Pi)"
+Status "EDIT - ^S save  ^L load  ^N new  ^Q quit   (a path: PI:NAME.TXT is the Pi)"    ' <--- CHANGED (was STORE:NAME.TXT)
 Do
   PutCursor
   k = StdIO.GetKey()

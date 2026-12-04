@@ -37,6 +37,77 @@ Packaging rule (what goes in the archive) - READ THIS BEFORE ZIPPING
 History (newest first)
 ======================
 
+20261205-1
+----------
+The IDE no longer keeps a copy of the project in the browser's local storage (Julian: get rid of
+it). A project lives only in the .json that Save project writes, as Cyborg Analyser's does.
+- src/js/ntc_gui.js: ntcSaveLocal (it wrote the whole project to local storage under the key
+  tinyz80b_project after every edit, file add or remove, and mode or platform change) is gone, with
+  its seven calls and the read of that key at start-up. The page always opens on the start-up
+  example now. Save project, and opening a .json / .bas / .cls / .vbp by drop or by the picker, are
+  unchanged.
+- Nothing else in NTC used local storage, and nothing uses any other browser store or a server.
+- A project left in a browser by an earlier build stays in that browser's storage, unread, until
+  its site data is cleared.
+- test/guistorage.py (new): checks all of that on the page in Chromium.
+- hosted/ rebuilt (the page's script changed). The compiler and the library are unchanged.
+
+20261203-4
+----------
+Remarks that named Streamer and its old devices put right (Julian). No compiler or library change;
+hosted/ rebuilt only for its stamp.
+- src/apps/edit/Main.bas: the header says a file on the Pi is PI:NAME.BAS with UniDOS and the
+  cyborgpi ROM fitted (it said STORE:NAME.BAS through Streamer). Its status line on screen says
+  PI:NAME.TXT too (it said STORE:NAME.TXT): the one change that is not a remark.
+- src/apps/pishell/Main.bas: the header says the store is the tree cyborgpi shows as PI: (it listed
+  GRAPHICS/V9990, MUSIC/MP3 and GAMES folders "as Streamer sees them").
+- src/hwlib/lib/Pi.cls: the remark over Tiles / TilesTag (it said GRAPHICS:V9990/TILES through
+  Streamer). The class's code is unchanged.
+- docs/targets.md: two lines said CyborgOS draws through "the Pi/RVDU streamer"; they say the Pi
+  (Cyborg Pi) or RVDU. With that, nothing in NTC names Streamer but this file's history and
+  docs/ANALYSIS.LOG.
+- src/apps/edit/Main.bin and Main.sym are NOT rebuilt: they are an older build (start at &40, 9,811
+  bytes) that the compiler's plain command line does not reproduce, so the binary still shows the
+  old status line until it is next built.
+
+20261203-3
+----------
+streamer/ removed from NTC (Julian). It is Cyborg Pi's now (the cyborg-pi project, clients/unidos,
+called cyborgpi), and the folder here was the old copy of 2 November. Nothing else in NTC used it:
+no source, test, tool or build step named it. No compiler, library or flavour change; hosted/
+rebuilt only for its stamp.
+- docs/targets.md still says CyborgOS draws through "the Pi/RVDU streamer": that is a description
+  of how it draws, not the folder, and it points at Cyborg Pi's clients/unidos since 20261203-1.
+
+20261203-2
+----------
+Documents ONLY (hosted/ rebuilt for its stamp).
+- docs/pi-bridge.md: section 0 (new) - the design now (Cyborg Pi's docs/model.md) and what in NTC is
+  from before it: Pi.cls drives the first set of VDP opcodes, its assets go by tag or load from
+  GRAPHICS/<PROFILE>/..., and its HitBox / Hit have no other end in Cyborg Pi's vdp.js. Section 3:
+  the store path without GAMES/, and cyborgpi's PI: device (it said a STORE: device to come).
+- docs/portable-ntc-basic.md: the GRAPHICS/<PROFILE> line marked as Pi.cls as it is today.
+- docs/pi-bridge.md, docs/potentjs-gaps.md: the UniDOS node is called cyborgpi (it was Streamer).
+- Pi.cls itself, the tests and the examples are not changed.
+- With Cyborg Pi 20261203-2, PISHELL's listing works (the store answers fmt=cpc): its test lists
+  its three entries.
+
+20261203-1
+----------
+Documents and three test scripts ONLY: the Pi side is Cyborg Pi now (the cyborg-pi project). The
+compiler, the library and the flavours are unchanged; hosted/ rebuilt only for its build stamp.
+- docs/pi-bridge.md, docs/targets.md: the Pi side named as Cyborg Pi; Streamer and the NTC test
+  programs for the Pi are in its clients/ (Streamer's ROM is cyborgpi.rom).
+- streamer/README.md: a note that Streamer moved to Cyborg Pi and this folder is the copy as NTC
+  last had it. The folder itself is left as it was.
+- src/hwlib/tests/cpc_pi/run_pi.py, src/hwlib/tests/cpc_pi_tiles/run_pi.py,
+  src/apps/pishell/test/run_pi.py: cosd is looked for in cyborg-pi beside ntc by default (it was
+  ../cos/pi). COS_PI= still names another.
+- src/apps/pishell/test/run_pi.py: two paths fixed to one machine (/home/claude/ntc3/...) are worked
+  out from where the script is, so it runs anywhere.
+- src/bas: NTC.NEX, memmap.asm, memmap.bin and memmap.sym removed. They were left by a tool run
+  in that folder on 28 November and were never part of NTC. memmap.bas stays.
+
 20261128-1
   - THE DOCUMENTS TOLD EVERY PAGING PROGRAM TO RESERVE THE WINDOW. docs/memory-map.md and the
     user guide's Option Memory section had it right since 20261105 / 20261116 (the window is

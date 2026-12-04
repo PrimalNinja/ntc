@@ -1,13 +1,13 @@
-# potentjs against NTC BASIC, Streamer and the Pi - what each has (kept as things land)
+# potentjs against NTC BASIC, cyborgpi and the Pi - what each has (kept as things land)
 
 potentjs (the user's JS game library: JSprites / JSpriteSlots, JTileGrid, JSteps, JGameLoop,
 JPixelScreen, JPad, JSound, JMusic, JITP) is the reference for the 8-bit side. "NTC" is hwlib
-(src/hwlib: the chip libraries and Pi.cls); "Streamer" the UniDOS node's devices; "Pi" cosd's
+(src/hwlib: the chip libraries and Pi.cls); "cyborgpi" the UniDOS node's devices; "Pi" cosd's
 services. The table holds what at least one of the three has; what potentjs alone has is the
 list under it. Updated 2026-11-02.
 
 ```
-   feature (potentjs)            NTC (hwlib)       Streamer        Pi:v9990      Pi:v9938      Pi:ZXNEXT     Pi:NATIVE
+   feature (potentjs)            NTC (hwlib)       cyborgpi        Pi:v9990      Pi:v9938      Pi:ZXNEXT     Pi:NATIVE
    -- sprites --
    put / move / hide / look      yes (all chips)   yes (CMD)       yes           yes           yes           yes
    setMover velocity             yes (Move)        yes (VEL)       yes 12.4      yes           yes           yes
