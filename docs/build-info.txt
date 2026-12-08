@@ -37,6 +37,17 @@ Packaging rule (what goes in the archive) - READ THIS BEFORE ZIPPING
 History (newest first)
 ======================
 
+20261209-1
+----------
+The CPC test harness opens a file that has no extension.
+- test/ntcrun.py (cas, name): a name CP/M gives as "NAME." (no extension) is the host's file
+  NAME. It was looked for as "NAME." and not found. Found by CyborgOS's tools/regress/zealprogs.js:
+  Zeal 8-bit OS's programs CAT, LS, ZAR ... have no extension.
+- The compiler, the libraries and the hosted pages are as 20261208-7: a program compiles to the
+  same bytes.
+- Tests: regress.sh, gfxregress.sh, zealregress.sh, zealosregress.sh, cmm2regress.sh;
+  guiplatforms.py.
+
 20261208-7
 ----------
 The ROM library targets (cpcrom, cpcminrom, cpcfwrom) are retired (Julian). Commented out, not

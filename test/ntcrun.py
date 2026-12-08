@@ -719,6 +719,7 @@ class Host:
         def name():
             n = bytes(mem[m.hl:m.hl + m.b]).decode('latin1').upper(); d = s.cas_dev
             if ':' in n and s.cas_dev != 'TAPE': d, n = n.split(':', 1)     # "C:NAME": volume C
+            if len(n) > 1 and n.endswith('.') and not n.endswith('/.'): n = n[:-1]   # <--- NEW (20261209-1)  "NAME.": a file with no extension (AMSDOS keeps it as NAME with three spaces) - the host's file is NAME
             os.makedirs(os.path.join(FILES, d), exist_ok=True)   # one folder per device / volume: TAPE, A, B, C ...
             return os.path.join(FILES, d, *[x for x in n.split('/') if x]) if UNIDOS else os.path.join(FILES, d, n)
         if f == 'cas_in_open':
