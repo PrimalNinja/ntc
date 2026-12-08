@@ -22,6 +22,18 @@ if [ -n "$NTC_EPCORE" ]; then
   say "ep128 (an Enterprise 64: 64K)" "$(python3 $G/shot.py ep64 $T/e64.png 320 200 --at=64,42 --scale=2,1 --skip=0,0,79,7 2>&1)"
 else echo "skip Graphics ep128 (NTC_EPCORE not set)"; fi
 
+if [ -n "$NTC_ZEAL" ]; then
+  timeout 600 node zealrun.js $G/gfx.bas --t=60 --ppm=$PWD/$T/zeal.ppm >/dev/null 2>&1
+  python3 -c "from PIL import Image; Image.open('$T/zeal.ppm').save('$T/zeal.png')" 2>/dev/null
+  say zeal "$(python3 $G/shot.py zeal $T/zeal.png 320 200 --at=0,20 2>&1)"
+else echo "skip Graphics zeal (NTC_ZEAL not set)"; fi
+
+if [ -n "$NTC_ZEAL" ] && [ -n "$NTC_ZEALOS" ]; then
+  timeout 600 node zealosrun.js $G/gfx.bas --t=60 --ppm=$PWD/$T/zealos.ppm >/dev/null 2>&1
+  python3 -c "from PIL import Image; Image.open('$T/zealos.ppm').save('$T/zealos.png')" 2>/dev/null
+  say "zealos (under Zeal 8-bit OS)" "$(python3 $G/shot.py zeal $T/zealos.png 320 200 --at=0,20 2>&1)"
+else echo "skip Graphics zealos (NTC_ZEAL / NTC_ZEALOS not set)"; fi
+
 if [ -n "$NTC_AMIGACORE" ]; then
   node amigabuild.js $G/gfx.bas --out=$PWD/$T/AG.adf >/dev/null 2>&1
   timeout 900 python3 amigarun.py $T/AG.adf --model=A500 --frames=6000 --shot=$T/ami.png >/dev/null 2>&1

@@ -180,6 +180,12 @@ ntc_xn:
 kw_goto_iftrue_n:
 			pop hl
 			jp nz, ntc_xn
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			jp ntc_xn
 

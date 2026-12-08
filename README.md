@@ -288,7 +288,10 @@ Files (ES5, no node, no Python):
 | `../docs/x68000.md` | The Sharp X68000 platform (`x68000`): a 68000 boot disc, its memory, console and keys, building and testing on the px68k emulator (first stage: no graphics or sound classes yet) |
 | `../docs/amiga.md` | The Commodore Amiga 500 platform (`amiga`): a 68000 boot disc that takes the machine, the memory it finds, console, keys and joysticks, files off one to four drives, building and testing on the PUAE emulator (first stage: no graphics or sound classes yet) |
 | `../docs/ep128.md` | The Enterprise 128 platform (`ep128`): a Z80 program file EXOS loads and that then takes the machine, all of its memory (128K to 4 MB) as the Memory class's pages, console in 40 and 80 columns, keys and joysticks, building and testing on the ep128emu emulator (first stage: no files, graphics or sound classes yet) |
+| `../docs/zeal.md` | The Zeal 8-bit Computer platform (`zeal`): a Z80 program that is the machine's ROM image (it starts in place of Zeal 8-bit OS), its 512K of RAM as the Memory class's pages, the video board's text screen in 80 x 40 and 40 x 20 with colours, the PS/2 keyboard, the frame interrupt, building and testing in the Zeal Native Emulator (first stage: no files, graphics or sound classes) |
+| `../docs/zealos.md` | The Zeal 8-bit OS platform (`zealos`): a Z80 program Zeal 8-bit OS loads and runs - the OS's calls for the console, files and the end, its own keyboard and frame interrupt while it runs, pages of RAM from the OS, the bitmap; and `tools/zealos`: the OS itself built from its source with sjasmplus |
 | `../docs/towns.md` | The Fujitsu FM Towns platform (`towns`): NTC on the 80386 (ring 3, the thread in ESP), a boot disc, its memory, console and keys, building and testing on the Tsugaru emulator (first stage: no graphics or sound classes yet) |
+| `../docs/cmm2.md` | The Colour Maximite 2 platform (`cmm2`): NTC on the ARM (a Cortex-M7 in Thumb-2, the thread in r10), a program MMBasic's RUN loads, its memory, console, keys and classes, building and testing |
 | `../docs/m65.md` | The MEGA65 platform (`m65`): NTC on the 45GS02, its memory, classes, building and testing (with Xemu and NTC's test driver, `test/xemu/`) |
 | `../docs/c64reu.md` | The Commodore 64 with an REU (`c64reu`): NTC on a plain 6502 - the thread kept in the REU and run through three 64 byte windows in page 1 - its memory, the `Reu`, `Task`, `Disk`, `Vic`, `Sid`, `Keys` and `Joy` classes, programs bigger than a PRG (`--split`), building and testing on VICE |
 | `../docs/cyborgos-readme.md` | CyborgOS: a separate project written in NTC BASIC (`bas/cyborgos320kb`, `bas/cyborgos128kb`) - its own README, user guide, design and todo list |
@@ -512,6 +515,8 @@ workspace in the C64's memory only while its lot runs (`docs/c64reu.md` section 
   class methods can jump straight to `ntc_plat_putc`, `kw_printint` and so on.
 
 ### The keyword library ROMs (Library: ROM, cpc / cpcmin / cpcfw)
+
+**Deprecated 20261208.** The ROM library targets (cpcrom, cpcminrom, cpcfwrom - `Option Library ROM`, Library: in ROM, `--library=rom`) are retired: the compiler refuses the option, `test/genrom.js` is switched off, and nothing builds or tests them. The code is still in place, commented out or unreached, under the marker `DEPRECATED 20261208 - ROM library targets`. The last NTCCPC.ROM, NTCMIN.ROM and NTCFW.ROM (with .ASM and .sym) and the last builds for the three targets are in `deprecated/` (its README.md says how to bring them back). What follows describes it as it was.
 
 The library can live in a 16K background ROM instead of in each program (`Option Library
 ROM`, `library: 'rom'`, GUI **Library: in ROM**). One ROM per platform, each with its own
@@ -751,7 +756,7 @@ variables, `Declare`.
   again (KL ROM WALK / KL INIT BACK per ROM, DE = `ntc_end`, HL = `#ABFF`) unless CAS IN OPEN
   is already AMSDOS's far call (`#DF` at `#BC77`: the program was CALLed and they run).
   `RUN"` of a binary resets the firmware and drops them. Writes `NTC_ROMENABLE equ 0 / 1`.
-- `Option Library ROM | RAM` (cpc, cpcmin, cpcfw): the keyword library in the platform's ROM -
+- `Option Library ROM | RAM` (cpc, cpcmin, cpcfw; **deprecated 20261208: `ROM` is refused - see `deprecated/`**): the keyword library in the platform's ROM -
   see "The keyword library ROMs" in section 4.
 - `VarPtr(name)`: the address of a variable's value or a fixed size array's first element
   (a read only word, like `AddressOf`), for `FileSystem.Load` / `Save` and `#asm`.
@@ -1320,6 +1325,28 @@ off the disc as a real machine does), types keys, holds a key or a joystick, sav
 and prints a `--log` build's transcript; the machine's RAM is `--ram=K` when building (64 to
 3712). `epregress.sh` runs 32 checks. `docs/ep128.md` has it all.
 
+### zealbuild.js, zealrun.js, zealregress.sh - the Zeal 8-bit Computer (zeal)
+
+`node zealbuild.js Main.bas [More.cls ...] --out=GAME.ROM` compiles for `zeal` and assembles
+with sjasmplus: `GAME.ROM`, the image of the machine's ROM (256 bytes of start code, then the
+program from `#0100`), and `GAME.sym`. `node zealrun.js Main.bas|GAME.ROM ['typed'] [--t=N]
+[--wait=N] [--keep] [--ppm=FILE]` builds a `.bas`, runs the image in the Zeal Native Emulator's
+headless build (`NTC_ZEAL`: the emulator's folder, built with meson), types the text on the
+PS/2 keyboard (`{ENTER}`, `{UP}` ... a key by name, `{+SHIFT}` / `{-SHIFT}` held and let go,
+`{2}` a wait), stops when the program ends and prints the screen's text, read off the
+emulator's picture a character cell at a time against the video board's font. `zealregress.sh`
+runs 30 checks. `docs/zeal.md` has it all.
+
+### zealosrun.js, zealosregress.sh - programs under Zeal 8-bit OS (zealos)
+
+`node zealbuild.js --platform=zealos Main.bas --out=GAME.BIN` makes a Zeal 8-bit OS program.
+`node zealosrun.js Main.bas ['typed'] [--args=TEXT] [--t=N] [--wait=N] [--ppm=FILE]` builds one,
+puts it on the emulator's host drive (the OS's `H:`), boots the OS (`NTC_ZEALOS`: its ROM image),
+types `h:/t.bin` at its prompt and then the test's keys, and prints what the program wrote.
+`zealosregress.sh` runs 31 checks. The OS's ROM image comes from `node
+../tools/zealos/zosbuild.js --src=Zeal-8-bit-OS`: Zeal 8-bit OS's own source (written for z88dk)
+built with sjasmplus. `docs/zealos.md` has it all.
+
 ### x68build.js, x68run.py, x68regress.sh - the Sharp X68000 (x68000)
 
 `node x68build.js Main.bas [More.cls ...] --out=GAME.xdf [--log]` compiles for `x68000`,
@@ -1337,6 +1364,17 @@ itself. `python3 townsrun.py GAME.bin [--secs=N] [--keys=seconds:text,...] [--sh
 [--log] [--anykey] [--freq=MHz]` boots it on Tsugaru (`NTC_TSUGARU` = `Tsugaru_Headless`, the
 ROMs in `NTC_TOWNSROM`), types text, saves a picture and prints a `--log` build's transcript.
 `townsregress.sh` runs 18 tests (`--pad` and the last test need Tsugaru with `test/tsugaru-padset.patch`). `docs/towns.md` says how to get the tools.
+
+### cmm2build.js, cmm2run.py, cmm2regress.sh - the Colour Maximite 2 (cmm2)
+
+`node cmm2build.js Main.bas [More.cls ...] --out=GAME.app [--name=GAME] [--tools=llvm|gnu]`
+compiles for `cmm2`, assembles and links with clang, ld.lld and llvm-objcopy (or the Arm GNU
+Toolchain: `--tools=gnu`; `NTC_ARMBIN` can give the tools' folder) and writes the `.app` file
+MMBasic's `RUN "GAME.APP"` loads. `python3 cmm2run.py GAME.app [--secs=N] [--keys=text]
+[--held=codes] [--mods=bits] [--mips=N] [--anykey] [--until=TEXT] [--pixels]` runs it on the
+Unicorn CPU emulator (`pip install unicorn`) as a Cortex-M7 with a stand-in for the firmware's
+services, and prints what the program printed. `cmm2regress.sh` runs 18 tests (`NTC_PYTHON` can
+name the python that has unicorn). `docs/cmm2.md` has the rest.
 
 ### tools/adpcm/okiadpcm.js, tools/md/dpcm.js - music for the Pcm classes
 
@@ -1436,6 +1474,8 @@ library text, every platform file and the platform classes) and `js/ntc_examples
 there).
 
 ### genrom.js - the keyword library ROM
+
+**Deprecated 20261208.** The ROM library targets (cpcrom, cpcminrom, cpcfwrom - `Option Library ROM`, Library: in ROM, `--library=rom`) are retired: the compiler refuses the option, `test/genrom.js` is switched off, and nothing builds or tests them. The code is still in place, commented out or unreached, under the marker `DEPRECATED 20261208 - ROM library targets`. The last NTCCPC.ROM, NTCMIN.ROM and NTCFW.ROM (with .ASM and .sym) and the last builds for the three targets are in `deprecated/` (its README.md says how to bring them back). What follows describes it as it was.
 
 ```
 node genrom.js [platform]       (cpcfw; needs sjasmplus)

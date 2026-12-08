@@ -5,9 +5,11 @@ cd "$(dirname "$0")"
 P=../src/bas
 fail=0
 mkdir -p t/m2 t/cls t/ex
-# the keyword library ROMs (Library: ROM tests below) - build/rom/ is made by genrom.js; a fresh
-# tree has none yet
-for pl in cpc:NTCCPC cpcmin:NTCMIN cpcfw:NTCFW; do [ -f ../build/rom/${pl#*:}.ROM ] || node genrom.js ${pl%%:*} > /dev/null 2>&1; done
+# DEPRECATED 20261208 - ROM library targets
+# # the keyword library ROMs (Library: ROM tests below) - build/rom/ is made by genrom.js; a fresh
+# # tree has none yet
+# for pl in cpc:NTCCPC cpcmin:NTCMIN cpcfw:NTCFW; do [ -f ../build/rom/${pl#*:}.ROM ] || node genrom.js ${pl%%:*} > /dev/null 2>&1; done
+# END DEPRECATED 20261208 - ROM library targets
 check() { # name expected-grep output - and the program must have ended (not waiting for a key)
   if echo "$3" | grep -q "$2" && echo "$3" | grep -q "^--- halted"; then echo "ok   $1"; else echo "FAIL $1"; echo "$3" | tail -5; fail=1; fi
 }
@@ -87,8 +89,10 @@ for pl in test cpcfw cpm zxn; do for m in --turbo ""; do host $pl "$m"; done; do
 # whole suite from #8000 in its own pages; BASIC's screen is taken as 80 columns here
 export NTC_DOTCOLS=80
 for m in --turbo ""; do host zxndotl "$m"; done
-# Library: ROM (cpcfw): the keywords in NTCFW.ROM (the harness puts its image in slot 6)
-for pl in cpc cpcmin cpcfw; do for m in "--turbo --library=rom" "--library=rom"; do host $pl "$m"; done; done
+# DEPRECATED 20261208 - ROM library targets
+# # Library: ROM (cpcfw): the keywords in NTCFW.ROM (the harness puts its image in slot 6)
+# for pl in cpc cpcmin cpcfw; do for m in "--turbo --library=rom" "--library=rom"; do host $pl "$m"; done; done
+# END DEPRECATED 20261208 - ROM library targets
 # ByRef in place (20261116-2): a ByRef parameter is the caller's variable - the call stub puts the
 # argument's address into the body's operands (ld (site), hl), nothing copied in or back. The same
 # answers on every RAM platform and mode; a ROM platform (the thread can't be written) keeps the
@@ -169,20 +173,22 @@ for m in --turbo ""; do
   o=$(timeout 100 python3 ntcrun.py t/inkey_zxn.bas '{0+28}~~~{0+35}~~~{0+36}~~~{0+34}~~~{0+32}' --platform=zxn $m 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/inkey_zxn.txt)" ]; then echo "ok   inkey zxn ${m:-normal}"; else echo "FAIL inkey zxn ${m:-normal}"; echo "$o" | head -5; fail=1; fi
 done
-# the same with Library: ROM (the keyword ROMs; cpcmin's sequential file code is not in its ROM -
-# the program has its own copy, @ramonly): banks, keys, sequential files, 8 interrupt classes
-for pl in cpc cpcmin cpcfw; do
-  cp bank_t.bas keys_t.bas seq_t.bas t/
-  o=$(timeout 200 python3 ntcrun.py t/bank_t.bas '' --library=rom --platform=$pl --ram=576 2>&1 | grep -v "^--- ")
-  if [ "$o" == "$(cat ref/bank_576.txt)" ]; then echo "ok   ROM: memory banks $pl"; else echo "FAIL ROM: memory banks $pl"; echo "$o" | head -5; fail=1; fi
-  o=$(timeout 100 python3 ntcrun.py t/keys_t.bas '{47}{69}{77}{73}{50}' --library=rom --platform=$pl 2>&1 | grep -v "^--- ")
-  if [ "$o" == "$(cat ref/keys.txt)" ]; then echo "ok   ROM: keys $pl"; else echo "FAIL ROM: keys $pl"; echo "$o" | head -5; fail=1; fi
-  if [ $pl != cpc ]; then
-    rm -rf t/files
-    o=$(timeout 100 python3 ntcrun.py t/seq_t.bas '' --library=rom --platform=$pl 2>&1 | grep -v "^--- ")
-    if [ "$o" == "$(cat ref/seq.txt)" ]; then echo "ok   ROM: sequential files $pl"; else echo "FAIL ROM: sequential files $pl"; echo "$o" | head -5; fail=1; fi
-  fi
-done
+# DEPRECATED 20261208 - ROM library targets
+# # the same with Library: ROM (the keyword ROMs; cpcmin's sequential file code is not in its ROM -
+# # the program has its own copy, @ramonly): banks, keys, sequential files, 8 interrupt classes
+# for pl in cpc cpcmin cpcfw; do
+#   cp bank_t.bas keys_t.bas seq_t.bas t/
+#   o=$(timeout 200 python3 ntcrun.py t/bank_t.bas '' --library=rom --platform=$pl --ram=576 2>&1 | grep -v "^--- ")
+#   if [ "$o" == "$(cat ref/bank_576.txt)" ]; then echo "ok   ROM: memory banks $pl"; else echo "FAIL ROM: memory banks $pl"; echo "$o" | head -5; fail=1; fi
+#   o=$(timeout 100 python3 ntcrun.py t/keys_t.bas '{47}{69}{77}{73}{50}' --library=rom --platform=$pl 2>&1 | grep -v "^--- ")
+#   if [ "$o" == "$(cat ref/keys.txt)" ]; then echo "ok   ROM: keys $pl"; else echo "FAIL ROM: keys $pl"; echo "$o" | head -5; fail=1; fi
+#   if [ $pl != cpc ]; then
+#     rm -rf t/files
+#     o=$(timeout 100 python3 ntcrun.py t/seq_t.bas '' --library=rom --platform=$pl 2>&1 | grep -v "^--- ")
+#     if [ "$o" == "$(cat ref/seq.txt)" ]; then echo "ok   ROM: sequential files $pl"; else echo "FAIL ROM: sequential files $pl"; echo "$o" | head -5; fail=1; fi
+#   fi
+# done
+# END DEPRECATED 20261208 - ROM library targets
 # Memory class: whole 64K banks - AllocBank, CallBank (the bank as all 64K), FreeBank
 for m in --turbo ""; do
   for c in "64 cpc" "128 cpcmin" "128 cpcfw" "576 cpc"; do
@@ -649,8 +655,10 @@ for pl in cpc cpcmin cpcfw; do
   rm -rf t/isl2; mkdir -p t/isl2; cp isl2/* t/isl2/
   o=$(timeout 200 python3 ntcrun.py t/isl2/Main.bas '' $I2 --platform=$pl 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/isl2.txt)" ]; then echo "ok   interrupt classes: 8, shared by weight $pl"; else echo "FAIL interrupt classes: 8, shared $pl"; echo "$o" | head -5; fail=1; fi
-  o=$(timeout 200 python3 ntcrun.py t/isl2/Main.bas '' $I2 --library=rom --platform=$pl 2>&1 | grep -v "^--- ")
-  if [ "$o" == "$(cat ref/isl2.txt)" ]; then echo "ok   interrupt classes: 8, shared by weight $pl ROM"; else echo "FAIL interrupt classes: 8, shared $pl ROM"; echo "$o" | head -5; fail=1; fi
+# DEPRECATED 20261208 - ROM library targets
+#   o=$(timeout 200 python3 ntcrun.py t/isl2/Main.bas '' $I2 --library=rom --platform=$pl 2>&1 | grep -v "^--- ")
+#   if [ "$o" == "$(cat ref/isl2.txt)" ]; then echo "ok   interrupt classes: 8, shared by weight $pl ROM"; else echo "FAIL interrupt classes: 8, shared $pl ROM"; echo "$o" | head -5; fail=1; fi
+# END DEPRECATED 20261208 - ROM library targets
 done
 # the ZX Spectrum Next (zxn): the line interrupt every 52 lines (6 a frame, 300 a second, as the
 # CPC's); its Frame really waits a frame (50 a second), so the 300 a second class is checked in a
@@ -680,73 +688,83 @@ sys.exit(0 if sorted(b) == [0, 1, 2, 5] and pc == 0x7E00 and sp == 0xBFFE else 1
 node cli.js t/isl/Main.bas t/isl/Music.cls --platform=cpm 2>&1 >/dev/null | grep -q "Option Class Interrupt needs a CPC platform" && echo "ok   interrupt classes refused (cpm)" || { echo "FAIL interrupt classes refused"; fail=1; }
 cp hook.bas t/hook.bas; o=$(timeout 60 python3 ntcrun.py t/hook.bas '' --platform=cpcfw 2>&1 | grep -v "^--- ")
 if [ "$o" == "$(cat ref/hook.txt)" ]; then echo "ok   hook cpcfw"; else echo "FAIL hook cpcfw"; echo "$o" | head -3; fail=1; fi
-# Library: ROM - the ROM is made from the library and the registry adds nothing (else: run
-# genrom.js, which appends the new entries, then gen.js); the cpcfw demos and tests on the ROM
-for pl in cpcfw cpc cpcmin; do
-  o=$(node genrom.js $pl 2>&1); echo "$o" | grep -q "0 added, 0 gone" && echo "ok   ROM: $pl, registry unchanged" || { echo "FAIL ROM $pl: $o"; fail=1; }
-done
+# DEPRECATED 20261208 - ROM library targets: the ROM registry check (genrom.js)
+# # Library: ROM - the ROM is made from the library and the registry adds nothing (else: run
+# # genrom.js, which appends the new entries, then gen.js); the cpcfw demos and tests on the ROM
+# for pl in cpcfw cpc cpcmin; do
+#   o=$(node genrom.js $pl 2>&1); echo "$o" | grep -q "0 added, 0 gone" && echo "ok   ROM: $pl, registry unchanged" || { echo "FAIL ROM $pl: $o"; fail=1; }
+# done
+# END DEPRECATED 20261208 - ROM library targets
 R="timeout 200 python3 ntcrun.py"
-for pl in cpc cpcmin cpcfw; do
-  rm -rf t/isl; mkdir -p t/isl; cp isl/* t/isl/
-  o=$($R t/isl/Main.bas '' t/isl/Music.cls t/isl/Fast.cls t/isl/Slow.cls t/isl/Frames.cls --platform=$pl --library=rom 2>&1 | grep -v "^--- ")
-  if [ "$o" == "$(cat ref/isl.txt)" ]; then echo "ok   ROM: interrupt classes $pl"; else echo "FAIL ROM: interrupt classes $pl"; echo "$o" | head -5; fail=1; fi
-done
-rm -rf t/files; cp fs_fw.bas t/; o=$($R t/fs_fw.bas '' --platform=cpcmin --library=rom 2>&1 | grep -v "^--- ")
-if [ "$o" == "$(cat ref/fs_fw.txt)" ]; then echo "ok   ROM: files cpcmin"; else echo "FAIL ROM: files cpcmin"; echo "$o" | head -5; fail=1; fi
-rm -rf t/files; check "ROM: pages demo cpcmin" "^Final score 128 - thanks for playing" "$($R t/pd/Main.bas '~x' t/pd/Title.cls t/pd/Level1.cls t/pd/Level2.cls t/pd/Maths.cls t/pd/Stars.cls t/pd/Credits.cls t/pd/Score.cls --platform=cpcmin --library=rom 2>&1)"
-rm -rf t/files; check "ROM: overlays demo cpcmin" "^Unload level 1: 0 - pages -C" "$($R t/od/Main.bas '~x' t/od/Level1.cls t/od/Level2.cls --platform=cpcmin --library=rom 2>&1)"
-cp $P/memmap.bas t/ex/; check "ROM: memmap cpc" "^128K, 5 pages: main + 1 banks" "$($R t/ex/memmap.bas '~x~x' --platform=cpc --library=rom 2>&1)"
-o=$(timeout 60 python3 ntcrun.py t/hook.bas '' --platform=cpcfw --library=rom 2>&1 | grep -v "^--- ")
-if [ "$o" == "$(cat ref/hook.txt)" ]; then echo "ok   ROM: hook"; else echo "FAIL ROM: hook"; echo "$o" | head -3; fail=1; fi
-rm -rf t/files; cp fs_fw.bas t/; o=$($R t/fs_fw.bas '' --platform=cpcfw --library=rom 2>&1 | grep -v "^--- ")
-if [ "$o" == "$(cat ref/fs_fw.txt)" ]; then echo "ok   ROM: files (AMSDOS)"; else echo "FAIL ROM: files"; echo "$o" | head -5; fail=1; fi
-rm -rf t/files; check "ROM: pages demo" "^Final score 128 - thanks for playing" "$($R t/pd/Main.bas '~x' t/pd/Title.cls t/pd/Level1.cls t/pd/Level2.cls t/pd/Maths.cls t/pd/Stars.cls t/pd/Credits.cls t/pd/Score.cls --platform=cpcfw --library=rom 2>&1)"
-rm -rf t/files; check "ROM: overlays demo" "^Unload level 1: 0 - pages -C" "$($R t/od/Main.bas '~x' t/od/Level1.cls t/od/Level2.cls --platform=cpcfw --library=rom 2>&1)"
-cp $P/memmap.bas t/ex/; check "ROM: memmap" "^128K, 5 pages: main + 1 banks" "$($R t/ex/memmap.bas '~x~x' --platform=cpcfw --library=rom 2>&1)"
+# DEPRECATED 20261208 - ROM library targets: the demos and tests on the ROM
+# for pl in cpc cpcmin cpcfw; do
+#   rm -rf t/isl; mkdir -p t/isl; cp isl/* t/isl/
+#   o=$($R t/isl/Main.bas '' t/isl/Music.cls t/isl/Fast.cls t/isl/Slow.cls t/isl/Frames.cls --platform=$pl --library=rom 2>&1 | grep -v "^--- ")
+#   if [ "$o" == "$(cat ref/isl.txt)" ]; then echo "ok   ROM: interrupt classes $pl"; else echo "FAIL ROM: interrupt classes $pl"; echo "$o" | head -5; fail=1; fi
+# done
+# rm -rf t/files; cp fs_fw.bas t/; o=$($R t/fs_fw.bas '' --platform=cpcmin --library=rom 2>&1 | grep -v "^--- ")
+# if [ "$o" == "$(cat ref/fs_fw.txt)" ]; then echo "ok   ROM: files cpcmin"; else echo "FAIL ROM: files cpcmin"; echo "$o" | head -5; fail=1; fi
+# rm -rf t/files; check "ROM: pages demo cpcmin" "^Final score 128 - thanks for playing" "$($R t/pd/Main.bas '~x' t/pd/Title.cls t/pd/Level1.cls t/pd/Level2.cls t/pd/Maths.cls t/pd/Stars.cls t/pd/Credits.cls t/pd/Score.cls --platform=cpcmin --library=rom 2>&1)"
+# rm -rf t/files; check "ROM: overlays demo cpcmin" "^Unload level 1: 0 - pages -C" "$($R t/od/Main.bas '~x' t/od/Level1.cls t/od/Level2.cls --platform=cpcmin --library=rom 2>&1)"
+# cp $P/memmap.bas t/ex/; check "ROM: memmap cpc" "^128K, 5 pages: main + 1 banks" "$($R t/ex/memmap.bas '~x~x' --platform=cpc --library=rom 2>&1)"
+# o=$(timeout 60 python3 ntcrun.py t/hook.bas '' --platform=cpcfw --library=rom 2>&1 | grep -v "^--- ")
+# if [ "$o" == "$(cat ref/hook.txt)" ]; then echo "ok   ROM: hook"; else echo "FAIL ROM: hook"; echo "$o" | head -3; fail=1; fi
+# rm -rf t/files; cp fs_fw.bas t/; o=$($R t/fs_fw.bas '' --platform=cpcfw --library=rom 2>&1 | grep -v "^--- ")
+# if [ "$o" == "$(cat ref/fs_fw.txt)" ]; then echo "ok   ROM: files (AMSDOS)"; else echo "FAIL ROM: files"; echo "$o" | head -5; fail=1; fi
+# rm -rf t/files; check "ROM: pages demo" "^Final score 128 - thanks for playing" "$($R t/pd/Main.bas '~x' t/pd/Title.cls t/pd/Level1.cls t/pd/Level2.cls t/pd/Maths.cls t/pd/Stars.cls t/pd/Credits.cls t/pd/Score.cls --platform=cpcfw --library=rom 2>&1)"
+# rm -rf t/files; check "ROM: overlays demo" "^Unload level 1: 0 - pages -C" "$($R t/od/Main.bas '~x' t/od/Level1.cls t/od/Level2.cls --platform=cpcfw --library=rom 2>&1)"
+# cp $P/memmap.bas t/ex/; check "ROM: memmap" "^128K, 5 pages: main + 1 banks" "$($R t/ex/memmap.bas '~x~x' --platform=cpcfw --library=rom 2>&1)"
+# END DEPRECATED 20261208 - ROM library targets
 printf 'Print "x"\n' > t/nr.bas
-check "ROM: not fitted" "^ROM NTC CPCFW (NTCFW.ROM) not found" "$(NTC_XROM=  $R t/nr.bas 'x' --platform=cpcfw --library=rom 2>&1)"
+# DEPRECATED 20261208 - ROM library targets: the ROM not fitted, Option Library ROM's jump block. Option Library ROM and --library=rom are refused now:
+# check "ROM: not fitted" "^ROM NTC CPCFW (NTCFW.ROM) not found" "$(NTC_XROM=  $R t/nr.bas 'x' --platform=cpcfw --library=rom 2>&1)"
+# printf 'Option Library ROM\nPrint "x"\n' > t/nr2.bas
+# node cli.js t/nr2.bas --platform=cpcfw 2>/dev/null | grep -q "^ntc_rj_block:" && node cli.js t/nr2.bas --platform=cpm 2>&1 >/dev/null | grep -q "no keyword library ROM for cpm" && echo "ok   ROM: Option Library ROM (cpcfw; refused on cpm)" || { echo "FAIL ROM: Option Library ROM"; fail=1; }
 printf 'Option Library ROM\nPrint "x"\n' > t/nr2.bas
-node cli.js t/nr2.bas --platform=cpcfw 2>/dev/null | grep -q "^ntc_rj_block:" && node cli.js t/nr2.bas --platform=cpm 2>&1 >/dev/null | grep -q "no keyword library ROM for cpm" && echo "ok   ROM: Option Library ROM (cpcfw; refused on cpm)" || { echo "FAIL ROM: Option Library ROM"; fail=1; }
-# Graphics in a Library: ROM program (the Graphics code is in the program, @ramonly, with the ROM
-# off around its screen work); the sums of #C000 read the ROM there, so only the #4000 ones count
-for pl in cpc cpcmin; do
-  cp gfx/lines.bas t/; o=$($R t/lines.bas '' --platform=$pl --library=rom 2>&1 | grep -v "^--- " | awk '{sub(/:.*/, ":", $1); print $1, $2, $3}')
-  if [ "$o" == "$(awk '{sub(/:.*/, ":", $1); print $1, $2, $3}' ref/gfx_lines.txt)" ]; then echo "ok   ROM: Graphics lines $pl"; else echo "FAIL ROM: Graphics lines $pl"; echo "$o" | head -4; fail=1; fi
-done
-# keyword ROM sets of more than one ROM: forced with --cap (the @far sections move to ROM 2) and
-# --place (4 ROMs, far calls between ROMs 2, 3, 4), the harness fits them in slots 6, 5, 4, 3;
-# Memory, List, banks, interrupt classes while far calls run (normal mode), 8 interrupt classes
-rm -rf t/romset2 t/romset4
-for pl in cpc cpcmin cpcfw; do
-  node genrom.js $pl --cap=13000 --out=t/romset2 > /dev/null || { echo "FAIL ROM set: build $pl --cap"; fail=1; }
-  node genrom.js $pl --out=t/romset4 --place=ntc_memcore2:1,ntc_mem:2,ntc_memcopy:2,ntc_list:3,ntc_listsort:3 > /dev/null || { echo "FAIL ROM set: build $pl --place"; fail=1; }
-done
-cp list_t.bas mem_t.bas bank_t.bas t/; rm -rf t/irqfar t/isl2; cp -r irqfar isl2 t/
-for d in romset2 romset4; do
-  [ -f t/$d/NTCMIN2.ROM ] && [ -f t/$d/NTCFW2.ROM ] && [ -f t/$d/NTCCPC2.ROM ] && echo "ok   ROM set $d: more than one ROM" || { echo "FAIL ROM set $d: one ROM"; fail=1; }
-  for m in --turbo ""; do
-    for c in "cpc 128 list_cpc" "cpcmin 576 list_cpc"; do
-      set -- $c; o=$(NTC_ROMDIR=t/$d timeout 300 python3 ntcrun.py t/list_t.bas '' --library=rom --platform=$1 --ram=$2 $m 2>&1 | grep -v "^--- ")
-      if [ "$o" == "$(cat ref/$3.txt)" ]; then echo "ok   ROM set $d: list $1 ${m:-normal}"; else echo "FAIL ROM set $d: list $1 ${m:-normal}"; echo "$o" | head -5; fail=1; fi
-    done
-    for c in "576 cpc" "128 cpcfw" "128 cpcmin"; do
-      set -- $c; o=$(NTC_ROMDIR=t/$d timeout 300 python3 ntcrun.py t/mem_t.bas '' --library=rom --platform=$2 --ram=$1 $m 2>&1 | grep -v "^--- ")
-      if [ "$o" == "$(cat ref/mem_$1.txt)" ]; then echo "ok   ROM set $d: memory $1K $2 ${m:-normal}"; else echo "FAIL ROM set $d: memory $1K $2 ${m:-normal}"; echo "$o" | head -5; fail=1; fi
-    done
-    for pl in cpc cpcmin cpcfw; do
-      o=$(NTC_ROMDIR=t/$d timeout 200 python3 ntcrun.py t/bank_t.bas '' --library=rom --platform=$pl --ram=576 $m 2>&1 | grep -v "^--- ")
-      if [ "$o" == "$(cat ref/bank_576.txt)" ]; then echo "ok   ROM set $d: banks $pl ${m:-normal}"; else echo "FAIL ROM set $d: banks $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
-    done
-  done
-  for pl in cpc cpcmin cpcfw; do
-    o=$(NTC_ROMDIR=t/$d timeout 300 python3 ntcrun.py t/irqfar/Main.bas '' t/irqfar/Count.cls --library=rom --platform=$pl --ram=576 2>&1 | grep -v "^--- ")
-    if [ "$o" == "$(cat ref/irqfar.txt)" ]; then echo "ok   ROM set $d: interrupts during far calls $pl"; else echo "FAIL ROM set $d: interrupts during far calls $pl"; echo "$o" | head -5; fail=1; fi
-    o=$(NTC_ROMDIR=t/$d timeout 200 python3 ntcrun.py t/isl2/Main.bas '' $I2 --library=rom --platform=$pl 2>&1 | grep -v "^--- ")
-    if [ "$o" == "$(cat ref/isl2.txt)" ]; then echo "ok   ROM set $d: 8 interrupt classes $pl"; else echo "FAIL ROM set $d: 8 interrupt classes $pl"; echo "$o" | head -5; fail=1; fi
-  done
-done
-mkdir -p t/romset1; cp t/romset2/NTCFW.ROM t/romset1/
-check "ROM set: a part missing" "^ROM NTCFW<n>.ROM not found: n = #0002" "$(NTC_ROMDIR=t/romset1 $R t/nr.bas 'x' --platform=cpcfw --library=rom 2>&1)"
+node cli.js t/nr2.bas --platform=cpcfw 2>&1 >/dev/null | grep -q "Option Library ROM is deprecated" && node cli.js t/nr.bas --platform=cpcfw --library=rom 2>&1 >/dev/null | grep -q "Library: ROM is deprecated" && ! node cli.js t/nr.bas --platform=cpcfw 2>&1 >/dev/null | grep -q "deprecated" && echo "ok   Library: ROM refused (deprecated)" || { echo "FAIL Library: ROM refused (deprecated)"; fail=1; }
+# END DEPRECATED 20261208 - ROM library targets
+# DEPRECATED 20261208 - ROM library targets: Graphics in a Library: ROM program, the keyword ROM sets
+# # Graphics in a Library: ROM program (the Graphics code is in the program, @ramonly, with the ROM
+# # off around its screen work); the sums of #C000 read the ROM there, so only the #4000 ones count
+# for pl in cpc cpcmin; do
+#   cp gfx/lines.bas t/; o=$($R t/lines.bas '' --platform=$pl --library=rom 2>&1 | grep -v "^--- " | awk '{sub(/:.*/, ":", $1); print $1, $2, $3}')
+#   if [ "$o" == "$(awk '{sub(/:.*/, ":", $1); print $1, $2, $3}' ref/gfx_lines.txt)" ]; then echo "ok   ROM: Graphics lines $pl"; else echo "FAIL ROM: Graphics lines $pl"; echo "$o" | head -4; fail=1; fi
+# done
+# # keyword ROM sets of more than one ROM: forced with --cap (the @far sections move to ROM 2) and
+# # --place (4 ROMs, far calls between ROMs 2, 3, 4), the harness fits them in slots 6, 5, 4, 3;
+# # Memory, List, banks, interrupt classes while far calls run (normal mode), 8 interrupt classes
+# rm -rf t/romset2 t/romset4
+# for pl in cpc cpcmin cpcfw; do
+#   node genrom.js $pl --cap=13000 --out=t/romset2 > /dev/null || { echo "FAIL ROM set: build $pl --cap"; fail=1; }
+#   node genrom.js $pl --out=t/romset4 --place=ntc_memcore2:1,ntc_mem:2,ntc_memcopy:2,ntc_list:3,ntc_listsort:3 > /dev/null || { echo "FAIL ROM set: build $pl --place"; fail=1; }
+# done
+# cp list_t.bas mem_t.bas bank_t.bas t/; rm -rf t/irqfar t/isl2; cp -r irqfar isl2 t/
+# for d in romset2 romset4; do
+#   [ -f t/$d/NTCMIN2.ROM ] && [ -f t/$d/NTCFW2.ROM ] && [ -f t/$d/NTCCPC2.ROM ] && echo "ok   ROM set $d: more than one ROM" || { echo "FAIL ROM set $d: one ROM"; fail=1; }
+#   for m in --turbo ""; do
+#     for c in "cpc 128 list_cpc" "cpcmin 576 list_cpc"; do
+#       set -- $c; o=$(NTC_ROMDIR=t/$d timeout 300 python3 ntcrun.py t/list_t.bas '' --library=rom --platform=$1 --ram=$2 $m 2>&1 | grep -v "^--- ")
+#       if [ "$o" == "$(cat ref/$3.txt)" ]; then echo "ok   ROM set $d: list $1 ${m:-normal}"; else echo "FAIL ROM set $d: list $1 ${m:-normal}"; echo "$o" | head -5; fail=1; fi
+#     done
+#     for c in "576 cpc" "128 cpcfw" "128 cpcmin"; do
+#       set -- $c; o=$(NTC_ROMDIR=t/$d timeout 300 python3 ntcrun.py t/mem_t.bas '' --library=rom --platform=$2 --ram=$1 $m 2>&1 | grep -v "^--- ")
+#       if [ "$o" == "$(cat ref/mem_$1.txt)" ]; then echo "ok   ROM set $d: memory $1K $2 ${m:-normal}"; else echo "FAIL ROM set $d: memory $1K $2 ${m:-normal}"; echo "$o" | head -5; fail=1; fi
+#     done
+#     for pl in cpc cpcmin cpcfw; do
+#       o=$(NTC_ROMDIR=t/$d timeout 200 python3 ntcrun.py t/bank_t.bas '' --library=rom --platform=$pl --ram=576 $m 2>&1 | grep -v "^--- ")
+#       if [ "$o" == "$(cat ref/bank_576.txt)" ]; then echo "ok   ROM set $d: banks $pl ${m:-normal}"; else echo "FAIL ROM set $d: banks $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
+#     done
+#   done
+#   for pl in cpc cpcmin cpcfw; do
+#     o=$(NTC_ROMDIR=t/$d timeout 300 python3 ntcrun.py t/irqfar/Main.bas '' t/irqfar/Count.cls --library=rom --platform=$pl --ram=576 2>&1 | grep -v "^--- ")
+#     if [ "$o" == "$(cat ref/irqfar.txt)" ]; then echo "ok   ROM set $d: interrupts during far calls $pl"; else echo "FAIL ROM set $d: interrupts during far calls $pl"; echo "$o" | head -5; fail=1; fi
+#     o=$(NTC_ROMDIR=t/$d timeout 200 python3 ntcrun.py t/isl2/Main.bas '' $I2 --library=rom --platform=$pl 2>&1 | grep -v "^--- ")
+#     if [ "$o" == "$(cat ref/isl2.txt)" ]; then echo "ok   ROM set $d: 8 interrupt classes $pl"; else echo "FAIL ROM set $d: 8 interrupt classes $pl"; echo "$o" | head -5; fail=1; fi
+#   done
+# done
+# mkdir -p t/romset1; cp t/romset2/NTCFW.ROM t/romset1/
+# check "ROM set: a part missing" "^ROM NTCFW<n>.ROM not found: n = #0002" "$(NTC_ROMDIR=t/romset1 $R t/nr.bas 'x' --platform=cpcfw --library=rom 2>&1)"
+# END DEPRECATED 20261208 - ROM library targets
 # JS flavour (a flavour preprocessor: JS -> VB5 text -> the one parser): a JS program, a VB main
 # with a JS class and module, a JS main with a JS class (#asm, Turbo), on the platforms, both modes;
 # the translation itself (JS in, VB5 text out); the refused forms (one message each, the JS line)
@@ -839,11 +857,17 @@ pq2 "Option NoRomDisc refused (gone)" "Option NoRomDisc is gone" 'Option NoRomDi
 rm -rf t/rddisc t/rdhalf; node genromdisc.js t/rddisc rd/HELLO.TXT rd/BIG.BIN rd/SMALL.DAT > /dev/null
 [ -f t/rddisc/NTCDISC2.ROM ] && echo "ok   ROMDISC: two ROMs" || { echo "FAIL ROMDISC: two ROMs"; fail=1; }
 cp rd/rd_t.bas rd/rd_m.bas t/
-for pl in cpc cpcmin cpcfw; do for m in --turbo "" "--library=rom"; do
+# DEPRECATED 20261208 - ROM library targets: the --library=rom pass. As it was:
+# for pl in cpc cpcmin cpcfw; do for m in --turbo "" "--library=rom"; do
+for pl in cpc cpcmin cpcfw; do for m in --turbo ""; do
+# END DEPRECATED 20261208 - ROM library targets
   o=$(NTC_ROMDISC=t/rddisc/NTCDISC.ROM timeout 120 python3 ntcrun.py t/rd_t.bas '' --platform=$pl $m 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/romdisc.txt)" ]; then echo "ok   ROMDiscFS $pl ${m:-normal}"; else echo "FAIL ROMDiscFS $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
 done; done
-for pl in cpcmin cpcfw; do for m in "" "--library=rom"; do
+# DEPRECATED 20261208 - ROM library targets: the --library=rom pass. As it was:
+# for pl in cpcmin cpcfw; do for m in "" "--library=rom"; do
+for pl in cpcmin cpcfw; do for m in ""; do
+# END DEPRECATED 20261208 - ROM library targets
   rm -rf t/files; o=$(NTC_ROMDISC=t/rddisc/NTCDISC.ROM timeout 120 python3 ntcrun.py t/rd_m.bas '' --platform=$pl $m 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/romdisc_m.txt)" ]; then echo "ok   ROMDiscFS beside FileSystem $pl ${m:-normal}"; else echo "FAIL ROMDiscFS beside FileSystem $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
 done; done
@@ -861,7 +885,9 @@ for pl in test cpc cpcfw cpm; do
 done
 o=$(NTC_NOENDKEY=1 timeout 60 python3 ntcrun.py t/pak1.bas '' --platform=cpm 2>&1)
 echo "$o" | grep -q "^--- NOT halted" && ! echo "$o" | grep -q "^b" && echo "ok   PressAnyKeyOnEnd waits for the key" || { echo "FAIL PressAnyKeyOnEnd waits for the key"; fail=1; }
-check "PressAnyKeyOnEnd ROM cpcfw" "^Done - press a key" "$(timeout 60 python3 ntcrun.py t/pak1.bas 'x' --platform=cpcfw --library=rom 2>&1)"
+# DEPRECATED 20261208 - ROM library targets
+# check "PressAnyKeyOnEnd ROM cpcfw" "^Done - press a key" "$(timeout 60 python3 ntcrun.py t/pak1.bas 'x' --platform=cpcfw --library=rom 2>&1)"
+# END DEPRECATED 20261208 - ROM library targets
 # Option NoTurbo: one copy of everything (normal mode), Turbo On / Off do nothing; still runs
 (echo "Option NoTurbo"; cat $P/shellsort.bas) > t/ssn.bas; cp $P/shellsort.bas t/ss.bas
 node cli.js t/ss.bas > t/ss.asm 2>/dev/null; node cli.js t/ssn.bas > t/ssn.asm 2> t/ssn.err
@@ -995,6 +1021,8 @@ fi
 # keeps a class's code low, the data from #8000
 mkdir -p t/hc; cp hcode/*.bas hcode/*.cls t/hc/
 check "Option HighCode / Option Place cpcfw" "^a3 7 b1 \([0-9A-F]\{1,3\}\|[1-3][0-9A-F]\{3\}\) b2 C000 low [0-9A-F]\{1,3\} arr 8" "$(timeout 60 python3 ntcrun.py t/hc/Main.bas '' t/hc/Low.cls --platform=cpcfw 2>&1)"
+# Option HighCode with Option Buffer at an address under the window: no code in the buffer (20261208-6)
+check "Option HighCode + Option Buffer &H3F80 cpcfw" "^sum 210" "$(timeout 60 python3 ntcrun.py t/hc/Buf.bas '' --platform=cpcfw 2>&1)"
 # Rnd(variable), Randomize variable: their keywords on their own (they share Rnd(literal)'s and Randomize literal's code)
 cp rndv_t.bas t/
 for pl in cpm cpcfw; do
@@ -1010,8 +1038,12 @@ for pl in cpcfw cpcmin; do
 done
 # Option Memory in a #If: only the one that is on counts (CyborgOS: fewer pages with Library: ROM)
 printf 'Option Deprecated\n#If NTC_LIBRARY_ROM Then\nOption Memory CPCExpansion 33\n#Else\nOption Memory CPCExpansion 193\n#End If\nPrint 1\n' > t/memif.bas
-a1=$(node cli.js t/memif.bas --platform=cpcfw 2>/dev/null | grep "^NTC_MEMBANKS"); a2=$(node cli.js t/memif.bas --platform=cpcfw --library=rom 2>/dev/null | grep "^NTC_MEMBANKS")
-if echo "$a1" | grep -q "equ 48" && echo "$a2" | grep -q "equ 8"; then echo "ok   Option Memory in #If"; else echo "FAIL Option Memory in #If: $a1 / $a2"; fail=1; fi
+# DEPRECATED 20261208 - ROM library targets: the #If NTC_LIBRARY_ROM side (equ 8) is not built; the #Else side is still checked. As it was:
+# a1=$(node cli.js t/memif.bas --platform=cpcfw 2>/dev/null | grep "^NTC_MEMBANKS"); a2=$(node cli.js t/memif.bas --platform=cpcfw --library=rom 2>/dev/null | grep "^NTC_MEMBANKS")
+# if echo "$a1" | grep -q "equ 48" && echo "$a2" | grep -q "equ 8"; then echo "ok   Option Memory in #If"; else echo "FAIL Option Memory in #If: $a1 / $a2"; fail=1; fi
+a1=$(node cli.js t/memif.bas --platform=cpcfw 2>/dev/null | grep "^NTC_MEMBANKS")
+if echo "$a1" | grep -q "equ 48"; then echo "ok   Option Memory in #If"; else echo "FAIL Option Memory in #If: $a1"; fail=1; fi
+# END DEPRECATED 20261208 - ROM library targets
 # Graphics: XOR lines in modes 0, 1, 2 on #C000 and on #4000 (double buffering), cpc and cpcmin
 for pl in cpc cpcmin; do
   cp gfx/lines.bas t/; o=$(timeout 300 python3 ntcrun.py t/lines.bas '' --platform=$pl 2>&1 | grep -v "^--- ")
@@ -1055,11 +1087,13 @@ for pl in cpcfw cpcmin; do
     ldchk "Loader $pl ${o:-no ROM option}" "len200310116 none-2 big-8 bad-4 low20038" "$(timeout 200 python3 ntcrun.py t/ldm.bas '' --platform=$pl 2>&1)"
   done
 done
-for pl in cpcfw cpcmin; do
-  rm -rf t/files; mkdir -p t/files/A t/files/TAPE; cp loader/DATA.CPC t/files/A/DATA.BIN
-  { echo "Option ROM Enable 7"; cat loader/Main.bas; } > t/ldm.bas
-  ldchk "Loader $pl with the keyword ROM" "len200310116 none-2 big-8 bad-4 low20038" "$(timeout 200 python3 ntcrun.py t/ldm.bas '' --platform=$pl --library=rom 2>&1)"
-done
+# DEPRECATED 20261208 - ROM library targets: the Loader with the keyword ROM
+# for pl in cpcfw cpcmin; do
+#   rm -rf t/files; mkdir -p t/files/A t/files/TAPE; cp loader/DATA.CPC t/files/A/DATA.BIN
+#   { echo "Option ROM Enable 7"; cat loader/Main.bas; } > t/ldm.bas
+#   ldchk "Loader $pl with the keyword ROM" "len200310116 none-2 big-8 bad-4 low20038" "$(timeout 200 python3 ntcrun.py t/ldm.bas '' --platform=$pl --library=rom 2>&1)"
+# done
+# END DEPRECATED 20261208 - ROM library targets
 rm -rf t/files; mkdir -p t/files/A; cp loader/DATA.BIN t/files/A/DATA.BIN
 ldchk "Loader cpm" "len256310116 none-2 big100 bad-4 low25638" "$(timeout 200 python3 ntcrun.py loader/Main.bas '' --platform=cpm 2>&1)"
 ldchk "Loader test platform (no files)" "len-1000 none-1 big-1 bad-1 low-10" "$(timeout 200 python3 ntcrun.py loader/Main.bas '' --platform=test 2>&1)"
@@ -1102,9 +1136,15 @@ if [ "$o" == "$(cat ref/via.txt)" ]; then echo "ok   own StdIO"; else echo "FAIL
 # build/: regenerate, then check every file assembles the way build.bat does it
 SJ=${SJASMPLUS:-sjasmplus}
 node genbuild.js > /dev/null || fail=1
-rm -rf t/bc; mkdir -p t/bc; cp -r ../build/cpc ../build/cpcmin ../build/cpcfw ../build/cpm ../build/test ../build/cpcrom ../build/cpcminrom ../build/cpcfwrom ../build/rom t/bc/
+# DEPRECATED 20261208 - ROM library targets: As it was:
+# rm -rf t/bc; mkdir -p t/bc; cp -r ../build/cpc ../build/cpcmin ../build/cpcfw ../build/cpm ../build/test ../build/cpcrom ../build/cpcminrom ../build/cpcfwrom ../build/rom t/bc/
+rm -rf t/bc; mkdir -p t/bc; cp -r ../build/cpc ../build/cpcmin ../build/cpcfw ../build/cpm ../build/test t/bc/
+# END DEPRECATED 20261208 - ROM library targets
 b=0; n=0
-for p in cpc cpcmin cpcfw cpcrom cpcminrom cpcfwrom cpm test rom; do
+# DEPRECATED 20261208 - ROM library targets: build/cpcrom, cpcminrom, cpcfwrom and build/rom are not checked. As it was:
+# for p in cpc cpcmin cpcfw cpcrom cpcminrom cpcfwrom cpm test rom; do
+for p in cpc cpcmin cpcfw cpm test; do
+# END DEPRECATED 20261208 - ROM library targets
   for f in t/bc/$p/*.ASM; do
     g=$(basename $f .ASM); n=$((n+1))
     case $p in cpm) o="--raw=$g.COM";; test) o="--raw=$g.BIN";; *) o="";; esac

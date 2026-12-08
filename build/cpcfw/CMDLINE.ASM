@@ -350,6 +350,12 @@ ntc_xn:
 kw_goto_iffalse_n:
 			pop hl
 			jp z, ntc_xn
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			jp ntc_xn
 
@@ -362,6 +368,12 @@ kw_goto_ifzero_n:
 			or (hl)
 			pop hl
 			jp nz, ntc_xn
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			jp ntc_xn
 
@@ -412,6 +424,12 @@ ntc_for_le_n:
 			sbc hl, de			; limit - var, no carry = var <= limit
 			pop hl
 			jp c, ntc_xn
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			jp ntc_xn
 ; ntc_for_ge: jump to the label if var >= limit (loop again)
@@ -429,6 +447,12 @@ ntc_for_ge_n:
 			sbc hl, de			; var - limit, no carry = var >= limit
 			pop hl
 			jp c, ntc_xn
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			jp ntc_xn
 ntc_for_end_n:

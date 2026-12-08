@@ -37,6 +37,221 @@ Packaging rule (what goes in the archive) - READ THIS BEFORE ZIPPING
 History (newest first)
 ======================
 
+20261208-7
+----------
+The ROM library targets (cpcrom, cpcminrom, cpcfwrom) are retired (Julian). Commented out, not
+deleted: every block is marked "DEPRECATED 20261208 - ROM library targets" and ends
+"END DEPRECATED 20261208 - ROM library targets".
+- src/js/ntc_compiler.js: Library: ROM is refused, whoever asks (Option Library ROM, the IDE's
+  list, --library=rom, a builder's layout) - one error, "... is deprecated (20261208) ...". The
+  ROM builder (ntcRomAsm) stops at its first line. The ROM library code itself is untouched and
+  not reached. A program without the option compiles to the same bytes as 20261208-6.
+- src/ntc.html: the Library list's "in ROM (CPC)" choice commented out.
+- test/genrom.js: every line commented out; it says so and stops.
+- test/genbuild.js, test/gendsk.sh: the three targets out of the platform lists.
+- test/regress.sh: 15 blocks commented out (the ROM builds, the registry check, the ROM demos and
+  tests, the keyword ROM sets, the --library=rom passes of ROMDiscFS, the Loader with the keyword
+  ROM, PressAnyKeyOnEnd ROM). New check: Option Library ROM and --library=rom are refused, a
+  plain build is not. "Option Memory in #If" checks the #Else side only.
+- tools/ntccheck/romwhy.js: a note at the top (it is the keyword ROM's tool), otherwise as it was.
+- Moved out of the repo into deprecated/ (sent once as ntc-deprecated-<timestamp>.zip, local only,
+  in no drop): build/rom (NTCCPC, NTCMIN, NTCFW .ROM and .ASM, with a .sym each), build/cpcrom,
+  build/cpcminrom, build/cpcfwrom, build/dsk's six ...rom discs, test/out's six ..._rom folders.
+  tools/dropcheck/known.txt lists every one as "moved to deprecated, local only".
+- Docs: README.md, docs/NTC.md, docs/userguide.md, docs/architecture.md, docs/targets.md say
+  deprecated under each ROM heading and point to deprecated/.
+- Regenerated: src/js/ntc_lib.js, build/ (13 platforms), build/dsk (9 discs), hosted/, test/out.
+- Tests: regress.sh 929 ok, 0 failed, 0 skipped (1193 before: the 264 fewer are the ROM checks
+  commented out, one new); gfxregress.sh 24; zealregress.sh 31; zealosregress.sh 34;
+  cmm2regress.sh 18; guiplatforms.py: no page errors. CyborgOS 20261208-6 built with this
+  compiler is byte for byte what 20261208-6's compiler made.
+
+20261208-6
+----------
+Compiler fix (Option HighCode with Option Buffer at an address), the Zeal emulator's patch and
+build script put in tools/. Nothing else changed.
+- src/js/ntc_compiler.js, highLayout: with Option Buffer ADDRESS, SIZE and the address under
+  #4000, the code below #4000 now stops under the buffer. It ran on to #3FFF, over the buffer, so
+  the first FileSystem or Memory.Copy call wrote its bytes into the program. This is what stopped
+  CyborgOS's flat C0 build (CYBC0.BIN: Option Buffer &H3F80, 128) at its first file read. A
+  program without Option HighCode, or without an Option Buffer address under #4000, compiles to
+  the same bytes as before.
+- test/hcode/Buf.bas (new) and its line in test/regress.sh: twenty 1000-byte procedures round the
+  buffer, the buffer filled, every procedure run. Hangs on the 20261208-5 compiler, passes now.
+- tools/zealemu/ (new): zeal-emu.patch (the changes to the Zeal Native Emulator the Zeal tests
+  use, against upstream commit d452b134), build.sh, the built zeal-headless, README.md.
+- tools/zealos/README.md (new): what zos2sj.js and zosbuild.js do and how to run them.
+- tools/dropcheck/ (new): check.js - before a zip: files gone since earlier zips, built files
+  older than the build. known.txt: the files gone on purpose, each with its reason.
+- build/dsk: the 15 disc images made again by test/gendsk.sh. The zips of 20261203 to 20261208-5
+  carried the images of 3 December: gendsk.sh needs cpmtools and libdsk, which were not there, and
+  regress.sh skipped its build/dsk check. Both are installed now; the check ran (15 images).
+- build/rom/x.sym is out: a symbol file of 2 December that nothing in the repo makes or reads
+  (tools/dropcheck/known.txt).
+- Regenerated: src/js/ntc_lib.js, build/ (ROMs and .ASM the same bytes as 20261208-5's), hosted/,
+  test/out.
+- Tests: regress.sh 1193 ok, 0 failed, 0 skipped; gfxregress.sh 24; zealregress.sh 31;
+  zealosregress.sh 34; cmm2regress.sh 18; guiplatforms.py: no page errors.
+
+20261208-5
+----------
+A new platform: the Colour Maximite 2 (cmm2) - NTC's first ARM target (docs/cmm2.md). First stage.
+- What it builds: a program MMBasic loads and runs (RUN "NAME.APP", firmware 7.00 on): a .app
+  file - header, image, relocations (the firmware's Inc/cmm2img.h, MIT, Peter Mather).
+- src/asm/ntc_lib_arm.asm (new): the keyword library for the ARM (a Cortex-M in Thumb-2, GNU
+  assembler syntax): every section of the 80386's library, the same names (222).
+- The ARM model: the thread pointer is r10, not SP. A Cortex-M's interrupt pushes its registers
+  on the stack in use, which would write over a thread SP pointed at. SP is a real stack all the
+  time, so NTC_RS / NTC_TS are empty. r9 = the variables' start: a 16 bit address is the
+  distance from it.
+- src/asm/ntc_plat_cmm2.asm (new): the start, the firmware's services (the console, the keys,
+  the clock, the end), Locate and Cls through MMBasic's own statements, the console's size read
+  from MMBasic's mode and font.
+- src/js/ntc_compiler.js: ;@cpu arm. It rides the 68000 path as the 80386 does; armText turns
+  the compiler's 68000 lines and data lines into GNU assembler's, marks a label code follows
+  .thumb_func, and makes a 16 bit address the distance from ntc_ram. The other platforms' output
+  is unchanged (18 platforms x 7 programs compared before and after: the same text).
+- src/lib/cmm2/ (new): System, StdIO, Keys (keys held, through the firmware), Memory (the
+  program's free memory), Graphics (lines XORed on the page MMBasic draws on; made by
+  tools/graphics/gen.js, a cmm2 entry in parts.js).
+- test/cmm2build.js (new): compile, assemble, link (clang, ld.lld, llvm-objcopy; or the Arm GNU
+  Toolchain with --tools=gnu), write the .app. The relocations come from linking twice, 64K
+  apart, and comparing.
+- test/cmm2run.py (new): runs a .app on the Unicorn CPU emulator as a Cortex-M7 with a stand-in
+  for the firmware's services (it loads the file as the firmware's loader does: header, CRC,
+  relocations). test/cmm2regress.sh (new): 18 tests - vb_test to vb_test9, the Long test, the
+  154 check self test with its machine code in ARM (test/cmm2/self), Extra, typed input, the
+  classes, Graphics. ALL PASS.
+- The IDE's platform list has it (36 platforms). test/gen.js: NTC_LIB_ASM_ARM, cmm2.
+- Not done: files, sound, game pads, the mouse, screen modes and sprites, the Interrupt statement.
+  Inp gives 0 and Out does nothing (an ARM has no I/O ports).
+
+20261208-4
+----------
+The `zeal` platform: a program's image put in RAM by a loader (for CyborgOS started from Zeal
+8-bit OS's prompt), and one keyboard fix. asm/ntc_plat_zeal.asm only.
+- Two bytes in the start code's page, #FF in the ROM's own image (its fill there), that a loader
+  may set after it has put the image in RAM: #0049 the 64K banks the program may use, from the
+  first (the Memory class's probe takes that many, not all 7); #0048 is the program's own to read
+  (CyborgOS: where its archive is). A value at #0049 also says "started by a loader": End then
+  starts the machine's ROM again (page 0 back, its start) in place of stopping the machine.
+- Fixed: the first interrupt after the start, before any frame, with the scan code the
+  keyboard's register already held was taken as a key pressed (an interrupt left waiting from
+  before the program had the machine: a loader's case - the Enter that ran it then counted as
+  held, and the first Enter typed was lost). It is not a key now.
+- Docs: docs/zeal.md ("A loader").
+- Tests: zealregress, zealosregress, gfxregress, regress.sh all pass; the CPC ROMs unchanged.
+
+20261208-3
+----------
+- `zealos`, `Stream.Once n`: after `Stream.Once 1` the next file opened is played once - closed at
+  its end, `Stream.Playing()` False from then (a spoken line, a jingle); `Stream.Once 0` is round
+  and round again (music, the start's). asm/ntc_plat_zealos.asm (st_once), src/lib/zealos/
+  Stream.cls. For Cyborg Hellgate's voice on the Zeal: each clip a file, spoken off the disk.
+- Test: test/zealos/Hw.bas plays a file once and sees it closed (ref/zealos_hw.txt).
+- Docs: docs/zealos.md section 12.
+- build-info 20261208-2: its "Known" line about a missing assembler label was wrong and is
+  corrected there.
+
+20261208-2
+----------
+The Zeal 8-bit OS target finished: the hardware classes, code in pages, the program in place,
+and a keyboard fault in Turbo fixed (found porting Cyborg Hellgate to it).
+- `zealos`, new classes (src/lib/zealos/, the same shape as the other platforms'):
+  `Vdp` (the video board's modes, 256 colours, tiles from memory or a file, the board's font
+  as tiles, the two layers' cells, scroll, the 128 sprites, its memory read and written, the
+  border, the copper - its RPU: RpuWait / RpuSet / RpuJump / RpuEnd / RpuOn / RpuOff), `Psg`
+  (the four voices: Wave, Voice, Play with Update, Pan, Volume, Stop, Quiet, Busy), `Pcm`
+  (samples from memory through the sample voice), `Stream` (a file of samples played from the
+  disk), `Pad` (a SNES pad on the user port), `Loader` (a file into memory: its size checked
+  first, read across the OS's 16K pages). At the end the sound is off and the OS's colours and
+  text screen are back. `Keys` (zealos and zeal): constants for every letter and digit.
+- `zealos`: `Option Page` works - the pages are files beside the program (NAME.001 ...), read
+  into RAM pages asked of the OS and switched in through the window. The pages are looked for
+  in the OS's current folder. `Private Paged` variables work (the default memory scheme for
+  zeal and zealos is now pages in RAM; it was the one-area scheme that reloads from disk).
+- `zealos`: `Option Org &H4020` - the program runs where the OS loads it (48K) and is not moved
+  to #8000. With `Option Memory Paged 1, &H4000, &H4000` and `Option Memory Safe &H8000,
+  &H7E00` it has paged classes too: the compiler accepts the window's range with the program
+  starting inside it, keeps what must stay in sight out of it, and the platform's resident code
+  (the interrupt handler, the OS call, the keyboard's tables) is in safe memory.
+- Fixed, `zeal` and `zealos`: in Turbo a program that was busy lost scan codes - a key stuck
+  down, or a press not seen (the keyboard sends each code once, the next 3.9 ms later, and
+  Turbo let interrupts in only at Keys, Frame and Ticks calls). A waiting interrupt is now let
+  in at every branch taken, in Turbo as in normal mode (asm/ntc_lib_gen.asm, under IFDEF
+  NTC_ZEAL: no other platform's code changes). In Cyborg Hellgate 151 of 420 scan codes were
+  lost before, none after.
+- Fixed, `zeal` and `zealos`: an F0 or E0 whose key code was lost stayed waiting, and the next
+  key pressed was taken as a release. It is dropped after 4 frames.
+- Fixed, `zeal` and `zealos`: a key let go and pressed again sends the same code twice
+  running; when that came with a frame's interrupt it was taken as nothing new. The handler now
+  looks for the keyboard's pulse as well. (When the pulse is over and the code is the same, it
+  still can't tell: the board has no flag for a new code. Long routines should keep interrupts
+  on - `Vdp`'s tile copy and fill do.)
+- test/zealbuild.js: a zealos program with pages - NAME.BIN ends where the program does (the
+  pages' bytes were on its end).
+- tools/zealos/zos2sj.js: files without osconfig.asm get z80asm's `IF CONFIG_x` = 0; the
+  library's modules linked in z80asm's order; each source file's leading copyright comment
+  kept. tools/zealos/zosbuild.js: --buildtime, --date, version.txt when git has no tag, the
+  image not padded unless --k. The image it builds from Zeal 8-bit OS v0.8.0's source is byte
+  for byte the official release's.
+- Tests: test/zealosregress.sh has the hardware classes (test/zealos/Hw.bas,
+  ref/zealos_hw.txt), Option Page (test/zealos/pages/), Option Page with Option Org &H4020 in
+  Turbo, and Turbo keys (test/zealos/TurboKeys.bas, in test/zealregress.sh as well).
+- Docs: docs/zealos.md sections 10-14, docs/targets.md, docs/userguide.md.
+- (Corrected in 20261208-3: the line that stood here called this a compiler fault of paged
+  classes. It is neither: a global #asm label - @name: - inside a procedure nothing calls is
+  not emitted, because the procedure isn't; keep such a label in a procedure that is called.)
+- Not done: the same classes and `Option Page` on the bare `zeal` platform.
+
+20261208-1
+----------
+Two new targets for the Zeal 8-bit Computer, and Zeal 8-bit OS built with sjasmplus.
+- `zealos` (new platform): a program Zeal 8-bit OS loads from its disks and runs - the target
+  for programs and games on a Zeal. asm/ntc_plat_zealos.asm, src/lib/zealos/ (StdIO, System,
+  Keys, List, Memory, Graphics, FileSystem). The OS's calls for the console, files and the
+  end; System.CommandLine(); the program's own keyboard and frame interrupt while it runs
+  (the OS's keyboard handler only takes a key within 20 microseconds of it: no use to a
+  program with interrupts off between safe points), put back at the end; the Memory class's
+  pages asked of the OS (palloc: 24 on a 512K machine) and given back at the end; the bitmap.
+  The program runs from #8000 (its first 32 bytes move it up from #4000, where the OS loads
+  it), so #4000-#7FFF is the window: 32K of program and variables, the data in pages.
+  FileSystem is BASIC over the OS's calls (Load, Save, open files, lines, Seek, Eof, the
+  folder's entries, the disks; no Rename - the OS has none).
+- `zeal` (new platform): a program that is the machine's ROM image, in place of the OS.
+  asm/ntc_plat_zeal.asm, src/lib/zeal/. The video board's text (80 x 40, 40 x 20), PS/2 keys,
+  the frame interrupt, the 448K above the program as Memory pages, the bitmap. No files.
+- tools/zealos/zosbuild.js, zos2sj.js (new): Zeal 8-bit OS (github.com/Zeal8bit/Zeal-8-bit-OS)
+  built from its own source with sjasmplus - the kernel, its shell (init.bin), the romdisk and
+  the 256K ROM image. The source is z88dk's; zos2sj.js makes one sjasmplus file of it and does
+  the linker's work. No z88dk needed. The tests' OS image is made with it.
+- test: zealbuild.js (--platform=zealos too), zealrun.js (the emulator; the screen's text read
+  off its picture; --gap, --hostfs), zealregress.sh (30 checks), zealosrun.js, zealosregress.sh
+  (31 checks), zeal/, zealos/, refs; gfxregress.sh has both Zeal targets.
+- tools/graphics/parts.js: the Zeal's Graphics class (both targets). Fixed while testing under
+  the OS: its dot routine pushed onto the thread, so every dot after a routine's first was
+  drawn with a wrong colour byte (any colour but the pen's; unseen on the bare machine where
+  the wrong byte was never 0).
+- The compiler: NTC_ZEAL defined for both; the Memory manager's three Zeal hooks
+  (asm/ntc_lib_cpc.asm) and the keyword ROM's builder leaving them out of the CPC's ROMs
+  (the three ROMs are as they were).
+- src/ntc.html: both targets in the platform list. hosted/ rebuilt.
+- Documents: docs/zealos.md and docs/zeal.md (new); rows in README.md, NTC.md, components.md,
+  requirements.md, requirements-user.md, portable-ntc-basic.md, architecture.md, userguide.md,
+  targets.md; todo.md, done.md.
+- Tested: regress.sh (1191 checks), gfxregress.sh, zealregress.sh, zealosregress.sh.
+
+20261207-1
+----------
+docs/todo.md ONLY (hosted/ rebuilt for its stamp). Four items added from Julian's notes of
+2026-12-07; nothing is built yet:
+- 1 (the parser, a new section): the VBCC keywords NTC's port left out - object / class ... end
+  object / end class, module ... end module - one meaning for class and object, implied when a
+  file has none.
+- 5 (the flavours): a VB3 flavour.
+- 6 (the IDE): split a file that has those keywords into one entry a block.
+- 52 (the language): FrameSave / FrameLoad in place of recursion.
+
 20261205-1
 ----------
 The IDE no longer keeps a copy of the project in the browser's local storage (Julian: get rid of

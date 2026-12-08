@@ -364,3 +364,7 @@ Corrections to the entry above - two of its claims were wrong:
 ## 2026-12-04T17:45Z - claude-fable-5-2 (the configured model for this session) - local storage out of the IDE
 - Julian asked whether NTC saves projects like Cyborg Analyser (one .json, nothing else). It did, plus a copy of the open project in the browser's local storage (key tinyz80b_project) that no document recorded a reason for. Removed on his word (20261205-1): the function, its seven calls, the start-up read. Checked in Chromium on hosted/: the page opens on the example, an edit does not survive a reload, local storage stays empty, Save project's .json opens again by drop; guiplatforms 33 of 33.
 - files: src/js/ntc_gui.js, hosted/, docs/build-info.txt, docs/ANALYSIS.LOG
+
+## 2026-12-07T02:15Z - claude-fable-5-2 (the configured model for this session) - todo: the VBCC keywords, a VB3 flavour, FrameSave / FrameLoad
+- Julian asked about VB3's p-code and a runner for a Z80, then a VB3 flavour, then pointed out NTC's classes and modules lack VBCC's keywords. Checked against VBCC's source (cParser.cls: object / end object, module / end module as statements, the loader wrapping each file) and NTC's parser (the file loop writes the class / module records by extension; no keyword). His decisions: class and object one meaning, both accepted; implied in the IDE, a file that has them split; for now only the todo list (20261207-1).
+- files: docs/todo.md, docs/build-info.txt, docs/ANALYSIS.LOG, hosted/

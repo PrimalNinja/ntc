@@ -4,10 +4,10 @@
 	<!-- NTC BASIC realtime VB style BASIC to NTC compiler. (c) 2026 Cyborg Unicorn Pty Ltd - MIT License -->
 	<meta charset="UTF-8">
 	<title>NTC BASIC - BASIC to NTC</title>
-	<link href="3p/bootstrap.min.css?v=20261205-1" rel="stylesheet">
-	<link href="css/textEditor.css?v=20261205-1" rel="stylesheet">
-	<link href="css/listRenderer.css?v=20261205-1" rel="stylesheet">
-	<link href="css/ntc_gui.css?v=20261205-1" rel="stylesheet">
+	<link href="3p/bootstrap.min.css?v=20261208-7" rel="stylesheet">
+	<link href="css/textEditor.css?v=20261208-7" rel="stylesheet">
+	<link href="css/listRenderer.css?v=20261208-7" rel="stylesheet">
+	<link href="css/ntc_gui.css?v=20261208-7" rel="stylesheet">
 </head>
 <body>
 	<div id="ge-ntc">
@@ -48,6 +48,7 @@
 					<option value="cpc9990">Amstrad CPC + V9990 (AMSDAP or Powergraph, &amp;FF60)</option>
 					<option value="pcw16">Amstrad PCW16 (Rosanne: draft)</option>
 					<option value="baremetal">Bare Metal (nothing assumed: fill the platform in)</option>
+					<option value="cmm2">Colour Maximite 2 (ARM: a program for MMBasic's RUN - assemble with clang or arm-none-eabi, test/cmm2build.js)</option>
 					<option value="colecovision">ColecoVision (cartridge .COL: Option Turbo, no Print)</option>
 					<option value="c64reu">Commodore 64 + REU (6502: assemble with vasm, test/c64build.js)</option>
 					<option value="amiga">Commodore Amiga (68000: a boot disc .adf - assemble with vasm, test/amigabuild.js)</option>
@@ -71,6 +72,8 @@
 					<option value="ti83">TI-83 (draft)</option>
 					<option value="ti89">TI-89 (68000: skeleton - assemble with vasm)</option>
 					<option value="trs80">TRS-80 Model I (draft: a /CMD - tools/trscmd.js)</option>
+					<option value="zeal">Zeal 8-bit Computer (hardware: the ROM image - sjasmplus --raw=NAME.ROM)</option>
+					<option value="zealos">Zeal 8-bit OS (a program the OS loads - sjasmplus --raw=NAME.BIN)</option>
 					<option value="zxn">ZX Spectrum Next (hardware: a .NEX file)</option>
 					<option value="zxndotl">ZX Spectrum Next dot command, Large Model (32K at #8000 + banks: .DOT)</option>
 					<option value="zxndot">ZX Spectrum Next dot command, Small Model (8K at #2000: .DOT)</option>
@@ -88,7 +91,9 @@
 					<option value="used">used keywords</option>
 					<option value="all">all</option>
 					<option value="none">none</option>
+					<!-- DEPRECATED 20261208 - ROM library targets: the "in ROM (CPC)" choice. As it was:
 					<option value="rom" title="CPC platforms: the keywords stay in the platform's ROM (build/rom/NTCCPC.ROM, NTCMIN.ROM, NTCFW.ROM); the program has a jump block, patched at its start">in ROM (CPC)</option>
+					END DEPRECATED 20261208 - ROM library targets -->
 				</select>
 			</label>
 			<label title="CPC platforms: sjasmplus writes NAME.BIN with an AMSDOS header (RUN&quot;NAME); cpm: NAME.CYB, a CyborgOS program - the project's name"><input type="checkbox" id="ge-amsdos" checked> AMSDOS .BIN / .CYB</label>
@@ -97,23 +102,23 @@
 			<button type="button" class="btn btn-sm btn-outline-light" id="ge-copy">Copy</button>
 			<button type="button" class="btn btn-sm btn-outline-light" id="ge-save">Save .asm</button>
 			<button type="button" class="btn btn-sm btn-outline-light" id="ge-savemap" title="Cross reference: every label the compiler made, what it is, the BASIC name and line">Save .map</button>
-			<a id="ge-copyright" href="https://cyborgunicorn.com.au" target="_blank" rel="noopener">(c) 2026 Cyborg Unicorn Pty Ltd</a> <span id="ge-build" style="opacity: 0.6; font-size: 11px;">build 20261205-1</span>
+			<a id="ge-copyright" href="https://cyborgunicorn.com.au" target="_blank" rel="noopener">(c) 2026 Cyborg Unicorn Pty Ltd</a> <span id="ge-build" style="opacity: 0.6; font-size: 11px;">build 20261208-7</span>
 			<span id="ge-time"></span>
 		</div>
 		<div id="ge-errors"></div>
 	</div>
 
-	<script src="3p/jquery-3.7.1.min.js?v=20261205-1"></script>
-	<script src="js/textEditor.js?v=20261205-1"></script>
-	<script src="js/listRenderer.js?v=20261205-1"></script>
-	<script src="js/ntc_lib.js?v=20261205-1"></script>
-	<script src="js/ntc_parser.js?v=20261205-1"></script>
-	<script src="js/ntc_compiler.js?v=20261205-1"></script>
-	<script src="js/ntc_flavour_js.js?v=20261205-1"></script>
-	<script src="js/ntc_flavour_php.js?v=20261205-1"></script>
-	<script src="js/ntc_flavour_loco.js?v=20261205-1"></script>
-	<script src="js/ntc_flavour_natural.js?v=20261205-1"></script>
-	<script src="js/ntc_examples.js?v=20261205-1"></script>
-	<script src="js/ntc_gui.js?v=20261205-1"></script>
+	<script src="3p/jquery-3.7.1.min.js?v=20261208-7"></script>
+	<script src="js/textEditor.js?v=20261208-7"></script>
+	<script src="js/listRenderer.js?v=20261208-7"></script>
+	<script src="js/ntc_lib.js?v=20261208-7"></script>
+	<script src="js/ntc_parser.js?v=20261208-7"></script>
+	<script src="js/ntc_compiler.js?v=20261208-7"></script>
+	<script src="js/ntc_flavour_js.js?v=20261208-7"></script>
+	<script src="js/ntc_flavour_php.js?v=20261208-7"></script>
+	<script src="js/ntc_flavour_loco.js?v=20261208-7"></script>
+	<script src="js/ntc_flavour_natural.js?v=20261208-7"></script>
+	<script src="js/ntc_examples.js?v=20261208-7"></script>
+	<script src="js/ntc_gui.js?v=20261208-7"></script>
 </body>
 </html>

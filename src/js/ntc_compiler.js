@@ -193,6 +193,9 @@ function ntcCompile(input_a, objOptions_a)
 								// too: the thread is the stack pointer in user mode / ring 3, threads are 32 bit words, the
 								// variables are a RAM block with 16 bit addresses), then x86Text turns the compiler's own
 								// 68000 lines and vasm data lines into nasm's. The library (asm/ntc_lib_x86.asm) is nasm
+	var blnArm = false;			// the platform's CPU is an ARM Cortex-M (;@cpu arm: cmm2). It rides the 68000 path too (blnM68k
+								// is true), then armText turns the compiler's 68000 lines and vasm data lines into GNU
+								// assembler's (Thumb-2). The thread pointer is r10, not SP. The library is asm/ntc_lib_arm.asm
 	var blnM65 = false;			// the platform's CPU is a 45GS02 (;@cpu 45gs02: m65): 6502 stubs, thread words - 1 (vasm)
 	var blnWin = false;			// the platform's CPU is a plain 6502 (;@cpu 6502: c64reu). It rides the 45GS02 path (blnM65 is true
 								// too): the thread is in the REU and runs through a 128 byte window in page 1 (winLayout)
@@ -595,6 +598,243 @@ function ntcCompile(input_a, objOptions_a)
 			}
 			return hex(strL);
 		}).join('\n');
+	}
+
+	// the ARM (blnArm: a Cortex-M in Thumb-2, the Colour Maximite 2): the program's text is the
+	// 68000 path's, as the 80386's is. Its data lines are vasm's and the compiler's own code lines
+	// are 68000 - the same small, fixed set x86Text takes. Both become GNU assembler lines here
+	// (clang / arm-none-eabi-as, unified syntax); the library's and the platform's lines are GNU
+	// already. On the ARM the thread pointer is r10, not the stack pointer (a Cortex-M's interrupt
+	// pushes its frame on the stack in use): the 68000 lines' sp is r10 here, a0 = r4, a1 = r5,
+	// d0 = r0, d1 = r1; r2 and r3 are the scratch. A 16 bit address is an offset from the
+	// variables' start (ntc_ram, kept in r9). Every line: a ';' comment becomes '@', '$hex' 0x,
+	// 'NAME equ value' .equ, and a label that code follows is marked .thumb_func (a thread word
+	// that holds its address then has the Thumb bit). A 68000 line this doesn't know is an error
+	function armText(strText_a)
+	{
+		var objReg = { a0: 'r4', a1: 'r5', d0: 'r0', d1: 'r1', sp: 'r10' };
+		var arrLines = [];
+		var arrOut = [];
+		var intI = 0;
+		var intJ = 0;
+		var arrM = null;
+		var arrC = null;
+		var strL = '';
+		var strN = '';
+		var blnCode = false;
+
+		if (!blnArm)
+		{
+			return strText_a;
+		}
+
+		function split(str_a)
+		{
+			// a line cut at its comment (the first ';' outside quotes); $hex -> 0x on the way
+			var strOut = '';
+			var intK = 0;
+			var chrQ = '';
+			var chr = '';
+
+			for (intK = 0; intK < str_a.length; intK++)
+			{
+				chr = str_a.charAt(intK);
+				if (chrQ !== '')
+				{
+					strOut += chr;
+					if (chr === chrQ) { chrQ = ''; }
+					continue;
+				}
+				if ((chr === '"') || (chr === "'"))
+				{
+					// 'x' is a character: only a quote that closes two on is one (an apostrophe in a comment is not)
+					if ((chr === '"') || (str_a.charAt(intK + 2) === "'"))
+					{
+						if (chr === "'") { strOut += str_a.substr(intK, 3); intK += 2; continue; }
+						chrQ = chr;
+					}
+					strOut += chr;
+					continue;
+				}
+				if (chr === ';')
+				{
+					return { code: strOut, cm: '@' + str_a.substr(intK + 1) };
+				}
+				if ((chr === '$') && /[0-9A-Fa-f]/.test(str_a.charAt(intK + 1)) && !/[\w$]/.test(str_a.charAt(intK - 1)))
+				{
+					strOut += '0x';
+					continue;
+				}
+				strOut += chr;
+			}
+			return { code: strOut, cm: '' };
+		}
+
+		function mem(str_a)
+		{
+			var arrO = null;
+
+			if (objReg[str_a] !== undefined) { return { k: 'reg', r: objReg[str_a] }; }
+			if ((arrO = str_a.match(/^\((a0|a1|sp)\)\+$/))) { return { k: 'inc', r: objReg[arrO[1]] }; }
+			if ((arrO = str_a.match(/^\((a0|a1)\)$/))) { return { k: 'ind', r: objReg[arrO[1]], d: 0 }; }
+			if ((arrO = str_a.match(/^(-?\d+)\((a0|a1)\)$/))) { return { k: 'ind', r: objReg[arrO[2]], d: parseInt(arrO[1], 10) }; }
+			if (/^#/.test(str_a)) { return { k: 'imm', x: str_a.substr(1) }; }
+			if (/^[A-Za-z_][\w.]*(\s*[+-]\s*\w+)?$/.test(str_a)) { return { k: 'abs', x: str_a }; }
+			return null;
+		}
+
+		function code(strOp_a, strArgs_a)
+		{
+			var arrO = [];
+			var arrA = strArgs_a.split(/\s*,\s*/);
+			var strSz = (strOp_a.match(/\.([bwl])$/) || ['', 'l'])[1];
+			var intSz = { b: 1, w: 2, l: 4 }[strSz];
+			var strLd = { b: 'ldrb', w: 'ldrh', l: 'ldr' }[strSz];
+			var strSt = { b: 'strb', w: 'strh', l: 'str' }[strSz];
+			var strBase = strOp_a.replace(/\.[bwl]$/, '');
+			var objS = null;
+			var objD = null;
+
+			function out(str_a) { arrO.push('\t\t\t' + str_a); }
+			function load(obj_a, strR_a)
+			{
+				if (obj_a.k === 'reg') { if (obj_a.r !== strR_a) { out('mov ' + strR_a + ', ' + obj_a.r); } }
+				else if (obj_a.k === 'inc') { out(((obj_a.r === 'r10') ? 'ldr' : strLd) + ' ' + strR_a + ', [' + obj_a.r + '], #' + ((obj_a.r === 'r10') ? 4 : intSz)); }
+				else if (obj_a.k === 'ind') { out(strLd + ' ' + strR_a + ', [' + obj_a.r + (obj_a.d ? ', #' + obj_a.d : '') + ']'); }
+				else if (obj_a.k === 'imm') { out('ldr ' + strR_a + ', =' + obj_a.x); }
+				else { out('ldr r3, =' + obj_a.x); out(strLd + ' ' + strR_a + ', [r3]'); }
+			}
+			function store(obj_a, strR_a)
+			{
+				if (obj_a.k === 'reg') { if (obj_a.r !== strR_a) { out('mov ' + obj_a.r + ', ' + strR_a); } }
+				else if (obj_a.k === 'inc') { out(strSt + ' ' + strR_a + ', [' + obj_a.r + '], #' + intSz); }
+				else if (obj_a.k === 'ind') { out(strSt + ' ' + strR_a + ', [' + obj_a.r + (obj_a.d ? ', #' + obj_a.d : '') + ']'); }
+				else if (obj_a.k === 'abs') { out('ldr r3, =' + obj_a.x); out(strSt + ' ' + strR_a + ', [r3]'); }
+				else { return false; }
+				return true;
+			}
+
+			if (strBase === 'rts') { out('ldr pc, [r10], #4'); out('.ltorg'); }
+			else if ((strBase === 'bne') || (strBase === 'beq') || (strBase === 'bmi')) { out(strBase + ' ' + strArgs_a); }
+			else if (strBase === 'dbra') { out('subs ' + objReg[arrA[0]] + ', ' + objReg[arrA[0]] + ', #1'); out('bcs ' + arrA[1]); }
+			else if ((strBase === 'lea') && (objReg[arrA[1]] !== undefined)) { out('ldr ' + objReg[arrA[1]] + ', =' + arrA[0]); }
+			else if ((strBase === 'subq') && (objReg[arrA[1]] !== undefined)) { out('subs ' + objReg[arrA[1]] + ', ' + objReg[arrA[1]] + ', ' + arrA[0]); }
+			else if (strBase === 'moveq') { out('mov ' + objReg[arrA[1]] + ', ' + arrA[0]); }
+			else if (strBase === 'clr')
+			{
+				objD = mem(arrA[0]);
+				if (objD === null) { return null; }
+				out('mov r2, #0');
+				if (!store(objD, 'r2')) { return null; }
+			}
+			else if ((strBase === 'move') || (strBase === 'movea'))
+			{
+				objS = mem(arrA[0]);
+				objD = mem(arrA[1]);
+				if ((objS === null) || (objD === null) || (objD.k === 'imm')) { return null; }
+				if (objD.k === 'reg')
+				{
+					load(objS, objD.r);
+					if ((strBase === 'movea') && (strSz === 'w')) { out('add ' + objD.r + ', ' + objD.r + ', r9'); }
+				}
+				else if (objS.k === 'reg')
+				{
+					store(objD, objS.r);
+				}
+				else
+				{
+					load(objS, 'r2');
+					store(objD, 'r2');
+				}
+			}
+			else
+			{
+				return null;
+			}
+			return arrO;
+		}
+
+		arrLines = strText_a.split('\n').map(function(strLine_a)
+		{
+			var objL = split(strLine_a);
+			var strC = objL.code;
+			var strLabel = '';
+			var strOut = '';
+
+			if (strC.trim() === '')
+			{
+				return { text: objL.cm, label: '', kind: 'none' };
+			}
+			// NAME equ value
+			if ((arrM = strC.match(/^([A-Za-z_][\w.]*):?\s+equ\s+(.*?)\s*$/)))
+			{
+				return { text: '\t\t\t.equ ' + arrM[1] + ', ' + arrM[2] + (objL.cm ? '\t' + objL.cm : ''), label: '', kind: 'none' };
+			}
+			arrM = strC.match(/^([A-Za-z_.][\w.]*):\s*(.*)$/);
+			if (arrM)
+			{
+				strLabel = arrM[1];
+				strC = arrM[2];
+			}
+			strC = strC.trim();
+			if (strC === '')
+			{
+				return { text: strLabel + ':' + (objL.cm ? '\t' + objL.cm : ''), label: strLabel, kind: 'none' };
+			}
+			// vasm's data lines
+			if ((arrM = strC.match(/^(dc\.[bwl]|ds\.[bwl]|dcb\.[bwl]|even|org|db|dw|dd)\b\s*(.*)$/)))
+			{
+				if (/^d[bwd]$/.test(arrM[1])) { arrM[1] = { db: 'dc.b', dw: 'dc.w', dd: 'dc.l' }[arrM[1]]; }		// (the compiler's few plain ones: the Memory class's tables)
+				if (arrM[1] === 'even') { strOut = '.balign 2'; }
+				else if (arrM[1] === 'org') { strOut = '.balign 4\t@ (org ' + arrM[2] + ': the program is one block, the variables after the code)'; }
+				else if ((arrM[1] === 'dc.b') && /"/.test(arrM[2]))
+				{
+					// text in quotes: .ascii for each run, .byte for the numbers between
+					strOut = (arrM[2].match(/"[^"]*"|[^",\s][^",]*/g) || []).map(function(str_a) { return (str_a.charAt(0) === '"') ? '.ascii ' + str_a : '.byte ' + str_a.trim(); }).join('\n\t\t\t');
+				}
+				else if (/^dc\./.test(arrM[1])) { strOut = { 'dc.b': '.byte ', 'dc.w': '.short ', 'dc.l': '.long ' }[arrM[1]] + arrM[2]; }
+				else if (/^ds\./.test(arrM[1])) { strOut = '.space (' + arrM[2].replace(/\s*,\s*0\s*$/, '') + ')' + { 'ds.b': '', 'ds.w': ' * 2', 'ds.l': ' * 4' }[arrM[1]]; }
+				else { strOut = '.fill ' + arrM[2].replace(/^([^,]+),\s*(.+)$/, '$1, ' + { 'dcb.b': 1, 'dcb.w': 2, 'dcb.l': 4 }[arrM[1]] + ', $2'); }
+				return { text: (strLabel ? strLabel + ':' : '') + '\t\t\t' + strOut + (objL.cm ? '\t' + objL.cm : ''), label: strLabel, kind: (arrM[1] === 'even') ? 'none' : 'data' };
+			}
+			// the compiler's own 68000 lines
+			if ((arrM = strC.match(/^(rts|bne|beq|bmi|dbra|lea|moveq|movea?\.[bwl]|subq\.[bwl]|clr\.[bwl])\b\s*(.*?)$/)) && !/\[/.test(arrM[2]) && !/^(bne|beq|bmi)$/.test(arrM[1]) && ((arrM[1] !== 'moveq') || /^#[^,]*,\s*d[01]$/.test(arrM[2])))
+			{
+				arrC = code(arrM[1], arrM[2]);
+				if (arrC === null)
+				{
+					arrErrors.push({ file: '', line: 0, msg: 'arm: a 68000 line of the compiler\'s that armText does not know: ' + strC });
+					return { text: strLine_a, label: strLabel, kind: 'code' };
+				}
+				return { text: (strLabel ? strLabel + ':\n' : '') + arrC.join('\n') + (objL.cm ? '\t' + objL.cm : ''), label: strLabel, kind: 'code' };
+			}
+			// the library's, the platform's and #asm's lines: GNU already
+			return { text: (strLabel ? strLabel + ':' : '') + '\t\t\t' + strC + (objL.cm ? '\t' + objL.cm : ''), label: strLabel,
+				kind: /^\.(long|short|word|byte|hword|ascii|asciz|string|space|fill|skip|incbin|zero|quad|2byte|4byte)\b/.test(strC) ? 'data' : (/^\./.test(strC) ? 'none' : 'code') };
+		});
+		// a label that code follows: .thumb_func
+		for (intI = 0; intI < arrLines.length; intI++)
+		{
+			if (arrLines[intI].label !== '')
+			{
+				blnCode = false;
+				for (intJ = intI; intJ < arrLines.length; intJ++)
+				{
+					if (arrLines[intJ].kind !== 'none')
+					{
+						blnCode = (arrLines[intJ].kind === 'code');
+						break;
+					}
+					if ((intJ > intI) && /^\s*\.(text|data|section|macro|endm)\b/.test(arrLines[intJ].text)) { break; }
+				}
+				if (blnCode)
+				{
+					arrOut.push('\t\t\t.thumb_func');
+				}
+			}
+			arrOut.push(arrLines[intI].text);
+		}
+		return arrOut.join('\n');
 	}
 
 	function exitCode(strMode_a)
@@ -3233,6 +3473,36 @@ function ntcCompile(input_a, objOptions_a)
 	{
 		var strIndent = '\t\t\t';
 
+		if (blnArm)
+		{
+			// the ARM: the source is at r4, the destination at r5 (as a0 / a1)
+			if (strDest_a.length > 0)
+			{
+				arrCode_a.push(strIndent + 'ldr r5, =' + strDest_a);
+			}
+			if (intCap_a > 0)
+			{
+				arrCode_a.push(strIndent + 'ldr r1, =' + intCap_a);
+			}
+			else
+			{
+				arrCode_a.push(strIndent + 'ldrb r1, [r5, #-1]\t\t; the destination\'s capacity');
+			}
+			arrCode_a.push(strIndent + 'cmp r1, #0');
+			arrCode_a.push(strIndent + 'beq ' + strLoop_a + '_e');
+			arrCode_a.push(strLoop_a + ':');
+			arrCode_a.push(strIndent + 'ldrb r2, [r4], #1');
+			arrCode_a.push(strIndent + 'strb r2, [r5], #1');
+			arrCode_a.push(strIndent + 'cmp r2, #0');
+			arrCode_a.push(strIndent + 'beq ' + strLoop_a + '_z');
+			arrCode_a.push(strIndent + 'subs r1, r1, #1');
+			arrCode_a.push(strIndent + 'bne ' + strLoop_a);
+			arrCode_a.push(strLoop_a + '_e:');
+			arrCode_a.push(strIndent + 'mov r2, #0');
+			arrCode_a.push(strIndent + 'strb r2, [r5]');
+			arrCode_a.push(strLoop_a + '_z:');
+			return;
+		}
 		if (blnX86)
 		{
 			// the 80386: the source is at esi, the destination at edi (as a0 / a1)
@@ -9562,7 +9832,7 @@ function ntcCompile(input_a, objOptions_a)
 	function readMemory(objRec_a)
 	{
 		var arrMatch = String(objRec_a.value).match(/^(small|cpcexpansion|heap\s+main|heap\s+pages)\b[ \t,]*(.*)$/i);
-		var blnCpc = platIs('cpc') || (objOptions.platform === 'cpcmin') || (objOptions.platform === 'cpcfw') || (objOptions.platform === 'zxn') || (objOptions.platform === 'zxndotl') || (objOptions.platform === 'msxdos') || (objOptions.platform === 'cyborgos') || (objOptions.platform === 'ep128');		// (20261125-1: ep128 - the Enterprise's segments)
+		var blnCpc = platIs('cpc') || (objOptions.platform === 'cpcmin') || (objOptions.platform === 'cpcfw') || (objOptions.platform === 'zxn') || (objOptions.platform === 'zxndotl') || (objOptions.platform === 'msxdos') || (objOptions.platform === 'cyborgos') || (objOptions.platform === 'ep128') || (objOptions.platform === 'zeal') || (objOptions.platform === 'zealos');		// (20261125-1: ep128 - the Enterprise's segments; 20261208-1: zeal - the Zeal's MMU pages)
 		var intMax = 0;
 		var strWord = '';
 
@@ -9641,7 +9911,7 @@ function ntcCompile(input_a, objOptions_a)
 	// CPC platforms, Small (main RAM only) elsewhere
 	function findMemory(arrFiles_a, blnActive_a)
 	{
-		var objResult = { scheme: (platIs('cpc') || (objOptions.platform === 'cpcmin') || (objOptions.platform === 'cpcfw') || (objOptions.platform === 'zxndotl')) ? 'cpcexpansion' : 'small', max: 257 };		// (zxndotl: 64K banks of 8 pages from NextZXOS's allocator)
+		var objResult = { scheme: (platIs('cpc') || (objOptions.platform === 'cpcmin') || (objOptions.platform === 'cpcfw') || (objOptions.platform === 'zxndotl') || (objOptions.platform === 'zeal') || (objOptions.platform === 'zealos')) ? 'cpcexpansion' : 'small', max: 257 };		// (zxndotl: 64K banks of 8 pages from NextZXOS's allocator; 20261208-2: zeal, zealos - the Zeal's RAM pages)
 
 		// zxn with Option Page: its pages are RAM pages (the Next's banks), so CPCExpansion
 		if ((objOptions.platform === 'zxn') && arrFiles_a.some(function(objFile_a) { return /^[ \t]*option[ \t]+(page\b|savenex\b|class[ \t]+default[ \t]*=[ \t]*page\b|memory[ \t]+reserve[ \t]+pages\b)/im.test(String(objFile_a.text)); }))
@@ -10371,7 +10641,7 @@ function ntcCompile(input_a, objOptions_a)
 		}
 		if ((arrPageOrder.length > 0) && !overlayPlatform() && (objOptions.platform !== 'zxn'))
 		{
-			arrErrors.push({ file: objPages[arrPageOrder[0]].srcfile, line: objPages[arrPageOrder[0]].line, msg: 'Option Page / Option Class Overlay needs a platform that can load files: cpcfw, cpcmin or cpm (not ' + objOptions.platform + ')' });
+			arrErrors.push({ file: objPages[arrPageOrder[0]].srcfile, line: objPages[arrPageOrder[0]].line, msg: 'Option Page / Option Class Overlay needs a platform that can load files: cpcfw, cpcmin, cpm or zealos (not ' + objOptions.platform + ')' });
 			objPages = {};
 			arrPageOrder = [];
 			objClassPages = {};
@@ -10442,9 +10712,15 @@ function ntcCompile(input_a, objOptions_a)
 
 	// overlay classes need files: AMSDOS (cpcfw, cpcmin: in RAM pages with Option Memory
 	// CPCExpansion, else one overlay area at #4000) or CP/M (the overlay area)
+	// a page's file as its plain bytes (no AMSDOS header): CP/M, Zeal 8-bit OS
+	function plainPageFiles()
+	{
+		return cpmLike() || (objOptions.platform === 'zealos');
+	}
+
 	function overlayPlatform()
 	{
-		return (objOptions.platform === 'cpcfw') || (objOptions.platform === 'cpcmin') || cpmLike();
+		return (objOptions.platform === 'cpcfw') || (objOptions.platform === 'cpcmin') || cpmLike() || (objOptions.platform === 'zealos');		// (20261208-2: zealos - Zeal 8-bit OS's files)
 	}
 
 	// Option Class Overlay ["FILE"] | Interrupt rate | Interrupt Frame - checked here
@@ -10477,7 +10753,7 @@ function ntcCompile(input_a, objOptions_a)
 			// read by the pre-pass (scanPages: the class joins its page); only the platform here
 			if (!overlayPlatform())
 			{
-				arrErrors.push({ file: objRec_a.file, line: objRec_a.line, msg: 'Option Class Overlay needs a platform that can load files: cpcfw, cpcmin or cpm (not ' + objOptions.platform + ')' });
+				arrErrors.push({ file: objRec_a.file, line: objRec_a.line, msg: 'Option Class Overlay needs a platform that can load files: cpcfw, cpcmin, cpm or zealos (not ' + objOptions.platform + ')' });
 			}
 			return;
 		}
@@ -10604,6 +10880,11 @@ function ntcCompile(input_a, objOptions_a)
 		{
 			// the 80386's own keyword library (asm/ntc_lib_x86.asm, nasm)
 			strLib = objOptions.libtextx86 || ((typeof NTC_LIB_ASM_X86 !== 'undefined') ? NTC_LIB_ASM_X86 : null);
+		}
+		if (blnArm)
+		{
+			// the ARM's own keyword library (asm/ntc_lib_arm.asm, GNU assembler)
+			strLib = objOptions.libtextarm || ((typeof NTC_LIB_ASM_ARM !== 'undefined') ? NTC_LIB_ASM_ARM : null);
 		}
 		if (blnM65)
 		{
@@ -11516,7 +11797,7 @@ function ntcCompile(input_a, objOptions_a)
 				});
 				arrCut = arrNext;
 			});
-			arrCut.forEach(function(objC_a) { if (objC_a.s > intOrg) { arrHoles.push({ s: objC_a.s, e: objC_a.e, kind: 'p' }); } });
+			arrCut.forEach(function(objC_a) { if ((objC_a.s > intOrg) || ((objOptions.platform === 'zealos') && (objC_a.e > intOrg))) { arrHoles.push({ s: objC_a.s, e: objC_a.e, kind: 'p' }); } });		// (20261208-2: zealos with Option Org &H4020 - the program starts inside the window)
 		});
 		arrHoles.sort(function(a_a, b_a) { return a_a.s - b_a.s; });
 		arrHoles.forEach(function(objH_a, intH_a) { objH_a.n = intH_a + 1; });
@@ -11925,6 +12206,13 @@ function ntcCompile(input_a, objOptions_a)
 					{
 						if ((objO_a.hole.kind === 'p') && blnPagedCode && (blnUnderPaged_a || !objPlat.rom))
 						{
+							// (20261208-2: zealos with Option Org &H4020 - the program starts inside the
+							// window, so a part that must stay in sight and would land in it goes round
+							// it; a part that may sit under it - a thread - stays)
+							if (!blnUnderPaged_a && (intOrg >= objO_a.hole.s) && (intOrg < objO_a.hole.e))
+							{
+								holeRound(objO_a.hole, '($ < ' + objO_a.hole.e + ') && (' + strSize + ' + $ > ' + objO_a.hole.s + ')');
+							}
 							return;
 						}
 						holeRound(objO_a.hole, '($ < ' + objO_a.hole.e + ') && (' + strSize + ' + $ > ' + objO_a.hole.s + ')');
@@ -12434,7 +12722,11 @@ function ntcCompile(input_a, objOptions_a)
 		arrOut.push('; ---- Option HighCode: below #4000 - the library\'s code, the Option Place classes');
 		arrParts.filter(function(o_a) { return o_a.kind === 'K'; }).forEach(emit);
 		arrParts.filter(function(o_a) { return o_a.kind === 'P'; }).forEach(emit);
-		arrOut.push(strI + 'ASSERT $ <= #4000, "Option HighCode: the start code, the library\'s code and the Option Place classes must fit below #4000"');
+		// <--- NEW (20261208-6)  Option Buffer with an address under the window (CyborgOS's C0 build: #3F80, 128): the code
+		// below #4000 stops under the buffer - it ran on to #3FFF, over it, and the first FileSystem / Memory.Copy
+		// call wrote its bytes into the program (CYBC0.BIN hung at the start)
+		var strLow = ((intBufAt > 0) && (intBufAt < 0x4000)) ? '#' + intBufAt.toString(16).toUpperCase() : '#4000';
+		arrOut.push(strI + 'ASSERT $ <= ' + strLow + ', "Option HighCode: the start code, the library\'s code and the Option Place classes must fit below ' + strLow + '"');   // <--- CHANGED (was #4000)
 		arrOut.push('; ---- the rest of the code: below #4000 as far as it goes, then #C000-#FFFF (in the file round the');
 		arrOut.push(';      window data, at the same offsets), then from #8000 with the data');
 		arrOut.push('ntc_hph\t\tdefl 0\t\t\t; where the code goes now: 0 below #4000, 1 #C000 up to the window data, 2 after it, 3 from #8000');
@@ -12442,7 +12734,7 @@ function ntcCompile(input_a, objOptions_a)
 		{
 			var strS = '(ntc_hg' + intG + '_e - ntc_hg' + intG + ')';
 
-			arrOut.push(strI + 'IF (ntc_hph == 0) && ($ + ' + strS + ' > #4000)\t; fwdref-ok');
+			arrOut.push(strI + 'IF (ntc_hph == 0) && ($ + ' + strS + ' > ' + strLow + ')\t; fwdref-ok');   // <--- CHANGED (was #4000)
 			arrOut.push(strI + 'ds #4000 - $');
 			arrOut.push(strI + 'DISP #C000');
 			arrOut.push('ntc_hph\t\tdefl 1');
@@ -13024,7 +13316,8 @@ function ntcCompile(input_a, objOptions_a)
 	}
 	readPlatform();
 	blnX86 = (String(objPlat.cpu || '').toLowerCase() === 'x86');
-	blnM68k = (String(objPlat.cpu || '') === '68000') || blnX86;
+	blnArm = (String(objPlat.cpu || '').toLowerCase() === 'arm');
+	blnM68k = (String(objPlat.cpu || '') === '68000') || blnX86 || blnArm;
 	blnWin = (String(objPlat.cpu || '').toLowerCase() === '6502');
 	blnM65 = (String(objPlat.cpu || '').toLowerCase() === '45gs02') || blnWin;
 	if ((objOptions.org === null) || (objOptions.org === undefined))
@@ -13066,10 +13359,21 @@ function ntcCompile(input_a, objOptions_a)
 	// StdIO.SetTerminal n (20261116-4, cpm): the terminal chosen while the program runs - Cls and
 	// Locate then carry every terminal's codes, and the console can position and clear
 	blnTermRt = (String(objOptions.platform).toLowerCase() === 'cpm') && arrFiles.some(function(objFile_a) { return !/(^|[\/\\])stdio\.cls$/i.test(String(objFile_a.name)) && String(objFile_a.text).split('\n').some(function(strL_a) { return /\bStdIO\s*\.\s*SetTerminal\b/i.test(strL_a.replace(/'.*$/, '')); }); });
+	// DEPRECATED 20261208 - ROM library targets (cpcrom, cpcminrom, cpcfwrom: Library: ROM). The option is
+	// refused here, whoever gives it (the IDE's Library list, --library=rom, a builder's layout): the
+	// code for it further down is as it was and is never reached. The last ROMs: deprecated/rom.
+	// To bring it back: take this test out, and put back the lines commented out under each
+	// "DEPRECATED 20261208 - ROM library targets" (here, test/, tools/, src/ntc.html, docs/).
 	if (objOptions.library === 'rom')
 	{
-		objDefinesIn.ntc_library_rom = -1;		// #If NTC_LIBRARY_ROM Then ... (built for the keyword library ROM)
+		arrErrors.push({ file: '', line: 0, msg: 'Library: ROM is deprecated (20261208): the ROM library targets (cpcrom, cpcminrom, cpcfwrom) are retired - build with the library in RAM. The last NTCCPC.ROM, NTCMIN.ROM and NTCFW.ROM are in deprecated/rom' });
+		objOptions.library = 'used';
 	}
+//	if (objOptions.library === 'rom')
+//	{
+//		objDefinesIn.ntc_library_rom = -1;		// #If NTC_LIBRARY_ROM Then ... (built for the keyword library ROM)
+//	}
+	// END DEPRECATED 20261208 - ROM library targets
 	objDefinesIn['ntc_mem_' + objMemory.scheme] = -1;		// #If NTC_MEM_SMALL Then ... (and @if: library sections)
 	if (strTerminal !== 'none')
 	{
@@ -13351,7 +13655,10 @@ function ntcCompile(input_a, objOptions_a)
 			{
 				if (/^rom$/i.test(objRec.value))
 				{
-					objOptions.library = 'rom';		// the keywords in the platform's ROM (cpcfw: NTCFW.ROM)
+					// DEPRECATED 20261208 - ROM library targets: Option Library ROM is refused
+					arrErrors.push({ file: objRec.file, line: objRec.line, msg: 'Option Library ROM is deprecated (20261208): the ROM library targets (cpcrom, cpcminrom, cpcfwrom) are retired - take the line out (the library goes in RAM). The last ROMs are in deprecated/rom' });
+//					objOptions.library = 'rom';		// the keywords in the platform's ROM (cpcfw: NTCFW.ROM)
+					// END DEPRECATED 20261208 - ROM library targets
 				}
 				else if (/^ram$/i.test(objRec.value))
 				{
@@ -13682,6 +13989,7 @@ function ntcCompile(input_a, objOptions_a)
 		{
 			// (20261125-1) ;@head name: the section of that name goes before the program's org - a file
 			// header the loader wants in front (it has its own org, just under the program's)
+			arrAsm.push('NTC_HEADORG\tequ ' + objOptions.org + '\t\t; the program\'s org, for the platform\'s file header (;@head)');
 			arrAsm.push('@@HEAD@@');
 		}
 		arrAsm.push(strIndent + 'org ' + ((blnM68k || blnM65) ? String(objOptions.org).replace(/^#/, '$') : objOptions.org));
@@ -13709,7 +14017,7 @@ function ntcCompile(input_a, objOptions_a)
 	if (blnM68k)
 	{
 		arrAsm.push('NTC_RAMEND\tequ ' + String(objPlat.ramend || '$01000000') + '\t\t; the end of the RAM the variables and arrays are in (;@ramend)');
-		if (!blnX86)		// (20261123-2: vasm's macro, not for the 80386's nasm - with it every towns program failed to assemble)
+		if (!blnX86 && !blnArm)		// (20261123-2: vasm's macro, not for the 80386's nasm - with it every towns program failed to assemble)
 		{
 			arrAsm.push('NTC_A16ADD\tequ ' + String(objPlat.a16 || '0') + '\t\t; (;@a16) added to a 16 bit address once sign extended: where the RAM\'s 64K is (0: $FF8000 on, the Mega Drive)');
 			arrAsm.push('NTC_A16\t\tmacro\t\t\t; an address register loaded from a 16 bit address (movea.w): to the RAM it means');
@@ -13744,6 +14052,12 @@ function ntcCompile(input_a, objOptions_a)
 		arrAsm.push('; MSX-DOS 2 / Nextor: NTC_MSXDOS defined (the Memory class\'s mapper: asm/ntc_lib_msx.asm)');
 		arrAsm.push(strIndent + 'DEFINE NTC_MSXDOS');
 	}
+	if ((String(objOptions.platform).toLowerCase() === 'zeal') || (String(objOptions.platform).toLowerCase() === 'zealos'))		// (zealos: the same machine under its OS - asm/ntc_plat_zealos.asm has the same routines)
+	{
+		// (20261208-1) the Zeal 8-bit Computer: the Memory class's pages are the MMU's 16K pages of RAM
+		arrAsm.push('; the Zeal 8-bit Computer: NTC_ZEAL defined (the Memory class\'s pages: asm/ntc_plat_zeal.asm)');
+		arrAsm.push(strIndent + 'DEFINE NTC_ZEAL');
+	}
 	if (String(objOptions.platform).toLowerCase() === 'ep128')
 	{
 		// (20261125-1) the Enterprise: the Memory class's pages are the segments taken from EXOS at the start
@@ -13771,7 +14085,15 @@ function ntcCompile(input_a, objOptions_a)
 	if (blnM68k)
 	{
 		// the 68000: the switch to the real stack (for jsr) and back, defined before any use
-		if (blnX86)
+		if (blnArm)
+		{
+			// the ARM: SP is the real stack all the time (the thread pointer is r10), so the two are empty
+			arrAsm.push(strIndent + '.macro NTC_RS');
+			arrAsm.push(strIndent + '.endm');
+			arrAsm.push(strIndent + '.macro NTC_TS');
+			arrAsm.push(strIndent + '.endm');
+		}
+		else if (blnX86)
 		{
 			arrAsm.push('%macro NTC_RS 0\t\t\t; the real stack: the thread position kept in ntc_ip');
 			arrAsm.push(strIndent + 'mov [ntc_ip], esp');
@@ -14252,9 +14574,19 @@ function ntcCompile(input_a, objOptions_a)
 		// mode on the real stack; the thread starts
 		arrAsm.splice(intStartAt);
 		arrAsm.push('ntc_start:');
+		if (blnArm)
+		{
+			// the ARM: the thread pointer is r10; SP stays the real stack
+			arrAsm.push(strIndent + 'ldr r10, =main_thread');
+			arrAsm.push(strIndent + 'ldr pc, [r10], #4');
+			arrAsm.push(strIndent + '.ltorg');
+		}
+		else
+		{
 		arrAsm.push(strIndent + 'move.l sp, ntc_csp\t\t; the real stack (the library\'s jsr calls)');
 		arrAsm.push(strIndent + 'lea main_thread, sp');
 		arrAsm.push(strIndent + 'rts');
+		}
 		objStack = null;
 	}
 	if (blnM65)
@@ -15378,7 +15710,7 @@ function ntcCompile(input_a, objOptions_a)
 			arrAsm.push('; ============================================================');
 			// an AMSDOS build: a binary file with an AMSDOS header (AMSDOS takes a file without
 			// one for ASCII text, and CAS IN DIRECT won't load it); else the plain bytes
-			if ((String(objOptions.amsdos || '').length === 0) && !cpmLike())
+			if ((String(objOptions.amsdos || '').length === 0) && !plainPageFiles())
 			{
 				// written here with its AMSDOS header: binary (type 2), loads at #4000
 				strLen = '(ovl_' + objKind.id + '_end - ovl_' + objKind.id + '_start)';
@@ -15395,7 +15727,7 @@ function ntcCompile(input_a, objOptions_a)
 				arrAsm.push(strIndent + 'dw 2 + #40 + #40 + 2 * ((' + strLen + ' & 255) + (' + strLen + ' >> 8))\t; checksum of bytes 0-66');
 				arrAsm.push(strIndent + 'ds 59');
 			}
-			if (cpmLike())
+			if (plainPageFiles())
 			{
 				arrAsm.push(strIndent + 'OUTPUT "' + objKind.file + '"');		// CP/M: the plain bytes
 			}
@@ -15406,7 +15738,7 @@ function ntcCompile(input_a, objOptions_a)
 			arrAsm = arrAsm.concat(objPageOut.vars[strId_a]);
 			arrAsm.push(strIndent + 'ASSERT ovl_' + objKind.id + '_end + ovl_' + objKind.id + '_vsize <= #8000, "page ' + objKind.name + ' (' + objKind.classes.join(', ') + ') is more than 16K (code and page variables)"');
 			arrAsm = arrAsm.concat(objPageOut.display[strId_a]);
-			if ((String(objOptions.amsdos || '').length === 0) || cpmLike())
+			if ((String(objOptions.amsdos || '').length === 0) || plainPageFiles())
 			{
 				arrAsm.push(strIndent + 'OUTEND');
 			}
@@ -15529,7 +15861,7 @@ function ntcCompile(input_a, objOptions_a)
 		arrList_a.forEach(function(objE_a) { if (objE_a.file && (objOrigName[objE_a.file] !== undefined)) { objE_a.file = objOrigName[objE_a.file]; } });
 	});
 	return {
-		asm: objPlat.rom ? romLayout(holeLayout(linkTidy(arrAsm.join('\n')) + romTail())) : x86Text(winLayout(m65Numbers((blnHighCode ? highLayout : holeLayout)(linkTidy(blnX86 ? arrAsm.join('\n').replace(/\(([^()\n]*)\)&\$FFFF/g, '($1)') : arrAsm.join('\n')))))),
+		asm: objPlat.rom ? romLayout(holeLayout(linkTidy(arrAsm.join('\n')) + romTail())) : armText(x86Text(winLayout(m65Numbers((blnHighCode ? highLayout : holeLayout)(linkTidy(blnX86 ? arrAsm.join('\n').replace(/\(([^()\n]*)\)&\$FFFF/g, '($1)') : (blnArm ? arrAsm.join('\n').replace(/\(([^()\n]*)\)&\$FFFF/g, function(str_a, strX_a) { return /^\s*[-$\d]/.test(strX_a) ? '(' + strX_a + ')' : '(' + strX_a + ')-ntc_ram'; }) : arrAsm.join('\n')))))))),
 		libasm: strLibAsm,
 		vbfiles: arrFiles,
 		layout: arrLayout,
@@ -15833,6 +16165,10 @@ function ntcRomRegistry(strReg_a)
 
 function ntcRomAsm(strPlatform_a, strReg_a, objOpt_a)
 {
+	// DEPRECATED 20261208 - ROM library targets: the ROM builder (test/genrom.js calls this) is switched
+	// off. The code below is as it was. To bring it back: take the next line out.
+	if (!(objOpt_a && objOpt_a.deprecatedOk)) { throw new Error('ntcRomAsm: deprecated (20261208) - the ROM library targets are retired; the last ROMs are in deprecated/rom'); }
+	// END DEPRECATED 20261208 - ROM library targets
 	var objOpt = objOpt_a || {};
 	var objPlace = objOpt.place || {};		// section name -> ROM of the set (0 = the main ROM; only @far sections move)
 	var blnMeasure = (objOpt.measure === true);	// sizes only: one ROM with no 16K limit, markers around the @far sections
@@ -15931,7 +16267,7 @@ function ntcRomAsm(strPlatform_a, strReg_a, objOpt_a)
 				arrStack.push({ romlib: true, keep: true });
 				return;
 			}
-			if (/^\s*IFDEF\s+NTC_(ZXN|ISLC|PGLOADED|MSXDOS|ZXNDOT|ZXNDOTL|EP128)\b/i.test(strCode))		// (20261125-1: EP128 - the Enterprise's parts)
+			if (/^\s*IFDEF\s+NTC_(ZXN|ISLC|PGLOADED|MSXDOS|ZXNDOT|ZXNDOTL|EP128|ZEAL)\b/i.test(strCode))		// (20261125-1: EP128 - the Enterprise's parts; 20261208-1: ZEAL - the Zeal's)
 			{
 				arrStack.push({ romlib: true, keep: false });
 				return;

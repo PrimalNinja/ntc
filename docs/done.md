@@ -25,6 +25,21 @@ by component). docs/build-info.txt has every build in full; an entry here names 
       expansion RAM, not by drive letter - M: may be an M4 / XMAS drive; the probe must save and
       put back what it writes. CP/M Plus runs in C2: every page setting swaps all four blocks.)
 
+- 2026-12-08 Zeal 8-bit OS programs (20261208-1): platform `zealos` - a program the OS loads
+  from its disks and runs (the one a Zeal's owner uses; `zeal` is the ROM image). The OS's calls
+  for the console, files (`FileSystem`, in BASIC over the calls) and the end; the command line;
+  the program's own keyboard and frame interrupt while it runs (the OS's keyboard handler needs
+  interrupts on all the time, which an NTC program hasn't); the `Memory` class's pages asked of
+  the OS; the bitmap. The program runs from `#8000` so that `#4000`-`#7FFF` is the window.
+  `test/zealosrun.js`, `zealosregress.sh` (31 checks). `tools/zealos/zosbuild.js` and `zos2sj.js`:
+  Zeal 8-bit OS itself built from its z88dk source with sjasmplus (the kernel, its shell, the
+  romdisk, the ROM image) - no z88dk needed. `docs/zealos.md`.
+- 2026-12-08 The Zeal 8-bit Computer, first stage (20261208-1): platform `zeal` - the program is
+  the machine's ROM image, copies itself to RAM and has the 64K as RAM; the video board's text
+  screen (80 x 40, 40 x 20, colours), lines on its bitmap, the PS/2 keyboard, the frame
+  interrupt, the 448K above the program as the `Memory` class's pages. `test/zealbuild.js`,
+  `zealrun.js` (the Zeal Native Emulator's headless build; the screen's text read off its
+  picture), `zealregress.sh` (30 checks). `docs/zeal.md`.
 - 2026-11-28 The documents no longer tell a paging program to reserve the window (20261128-1):
   `Option Memory Paged` for the window, `Option Memory Safe` for what must stay in sight,
   `Option Memory Reserved` only for memory kept free for another use. The Memory class headers,

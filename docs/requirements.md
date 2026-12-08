@@ -47,9 +47,12 @@ section 6.
 | vasm (6502 oldstyle syntax: `make CPU=6502 SYNTAX=oldstyle`), Xemu's xmega65 with `test/xemu/`'s patch | vasm 2.0f, Xemu 40dfef0 | `m65build.py` / `m65run.py` / `m65regress.sh`: the MEGA65 (`NTC_VASM65`, `NTC_XEMU`; `docs/m65.md`) |
 | vasm (Motorola syntax), the px68k libretro core, Sharp's ROMs | | `x68build.js` / `x68run.py` / `x68regress.sh`: the X68000 (`NTC_VASM`, `NTC_X68CORE`, `NTC_X68SYS`; `docs/x68000.md`) |
 | nasm, Tsugaru (`Tsugaru_Headless`, with `test/tsugaru-padset.patch` for the pad tests), the free compatible FM Towns ROMs | | `townsbuild.js` / `townsrun.py` / `townsregress.sh`: the FM Towns (`NTC_NASM`, `NTC_TSUGARU`, `NTC_TOWNSROM`; `docs/towns.md`) |
+| An ARM toolchain (clang with ld.lld and llvm-objcopy, or the Arm GNU Toolchain), python3 with unicorn (`pip install unicorn`) | clang 18, unicorn 2.1 | `cmm2build.js` / `cmm2run.py` / `cmm2regress.sh`: the Colour Maximite 2 (`NTC_ARMBIN`, `NTC_PYTHON`; `docs/cmm2.md`) |
 | vasm (Motorola syntax), sjasmplus, the Geolith libretro core | | `ngbuild.js` / `ncdbuild.js` / `ngrun.py` / `ngregress.sh`: the Neo Geo, with NTC's stand-in BIOS `test/ngbios.s` (`NTC_VASM`, `NTC_SJASM`, `NTC_NGCORE`; `docs/neogeo.md`) |
 | vasm (Motorola syntax), the PUAE libretro core (its own Kickstart replacement) | | `amigabuild.js` / `amigarun.py` / `amigaregress.sh`: the Amiga (`NTC_VASM`, `NTC_AMIGACORE`; `docs/amiga.md`) |
 | sjasmplus, the ep128emu libretro core | | `epbuild.js` / `eprun.py` / `epregress.sh`: the Enterprise 128 (`NTC_SJASM`, `NTC_EPCORE`; `docs/ep128.md`) |
+| sjasmplus, the Zeal Native Emulator (its headless build) | | `zealbuild.js` / `zealrun.js` / `zealregress.sh`: the Zeal 8-bit Computer (`NTC_SJASM`, `NTC_ZEAL`; `docs/zeal.md`) |
+| sjasmplus, the Zeal Native Emulator, Zeal 8-bit OS's source | | `zealosrun.js` / `zealosregress.sh`: programs run under Zeal 8-bit OS (`NTC_ZEAL`, `NTC_ZEALOS`: the OS's ROM image, made from its source by `tools/zealos/zosbuild.js`; `docs/zealos.md`) |
 | vasm (6502 oldstyle syntax), the VICE x64sc libretro core | | `c64build.js` / `c64run.py` / `c64regress.sh`: the Commodore 64 with an REU (`NTC_VASM65`, `NTC_C64CORE`; `docs/c64reu.md`) |
 
 ## 4. Targets
@@ -76,10 +79,13 @@ what the platform classes (`StdIO`, `System`, `FileSystem`, `Memory`) can do.
 | ZX Spectrum Next dot command | `zxndot`, `zxndotl` | `NAME.DOT` in `C:/DOT`, `.name args` from BASIC | ZX Spectrum Next with NextZXOS (run in ZEsarUX under NextZXOS 2.06H) | BASIC and the ROM stay: its screen, its keyboard; returns to BASIC |
 | Sharp X68000 | `x68000` | `NAME.XDF`, a 2HD floppy image that boots itself (68000) | X68000 | nothing of Human68k: own boot sector, 96 x 32 console, keys, joysticks; the `Vdp`, `Pcm`, `Opm`, `Keys` classes |
 | Fujitsu FM Towns | `towns` | a 2HD floppy image that boots itself (80386, 32 bit protected mode) | FM Towns | nothing of Towns OS: own boot sector, 80 x 25 console, keys, pads; the `Vdp`, `Pcm`, `Keys`, `Memory` classes |
+| Colour Maximite 2 | `cmm2` | `NAME.APP`, a program MMBasic's `RUN` loads (ARM Cortex-M7; firmware 7.00 on) | Colour Maximite 2 | MMBasic stays: its console and keyboard through the firmware's services; the `Keys`, `Memory`, `Graphics` classes |
 | SNK Neo Geo | `neogeo` | `NAME.neo`, a cartridge (68000, a Z80 sound driver) | Neo Geo AES / MVS | the BIOS starts it; own console on the fix layer, pads; the `Vdp`, `Pcm`, `Psg`, `Fm`, `Sound`, `Keys`, `Pad` classes |
 | SNK Neo Geo CD | `neocd` | a disc (`.cue`) | Neo Geo CD (a draft) | as `neogeo`; `Cdda` for the audio tracks |
 | Commodore Amiga 500 | `amiga` | `NAME.adf`, a boot disc (68000) | Amiga 500 and up, 512K chip RAM or more | nothing of the system once booted: own console, keys, joysticks, a disc loader; the `Memory`, `Keys`, `Loader` classes |
 | Enterprise 128 | `ep128` | `NAME.COM`, an EXOS program file at `#0100` | Enterprise 128 (128K or more) | EXOS asked once for its free memory, then nothing: own screen, keys, frame interrupt; every free segment a `Memory` page |
+| Zeal 8-bit Computer | `zeal` | `NAME.ROM`, the machine's ROM image (the program from `#0100`) | Zeal 8-bit Computer with the Zeal Video Board | nothing: the program is the ROM - own text screen (the video board's), PS/2 keys, frame interrupt; the 448K above its 64K as `Memory` pages |
+| Zeal 8-bit Computer under Zeal 8-bit OS | `zealos` | `NAME.BIN`, a program the OS loads (at `#4000`; it runs from `#8000`) | Zeal 8-bit Computer with the Zeal Video Board, Zeal 8-bit OS | Zeal 8-bit OS: its calls for the console, files and the end; the keyboard and the frame interrupt are the program's own while it runs; pages of RAM asked of the OS |
 | Commodore 64 + REU | `c64reu` | `NAME.PRG` at `$0801` (6502), with `NAME.0`, `NAME.1` ... beside it when the program is split | a stock C64 with an REU, 512K or more for lots | the KERNAL for disc files only: own screen, keys, frame interrupt; the `Reu`, `Task`, `Disk`, `Vic`, `Sid`, `Keys`, `Joy` classes |
 | Drafts | `pcw16`, `ti83`, `ti89`, `trs80`, `system80` | see `targets.md` | none run | - |
 

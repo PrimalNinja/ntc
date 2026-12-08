@@ -365,6 +365,12 @@ ntc_rg14:
 kw_goto_iffalse:
 			pop hl
 			ret z
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			ret
 
@@ -395,6 +401,12 @@ kw_gosub:
 			ld (ntc_gsp), hl
 			ld h, b
 			ld l, c
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			ret
 
@@ -420,6 +432,12 @@ kw_return:
 			inc hl
 			ld (ntc_gsp), hl
 			ex de, hl
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			ret
 

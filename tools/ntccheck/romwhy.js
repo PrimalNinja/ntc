@@ -1,3 +1,6 @@
+// DEPRECATED 20261208 - ROM library targets: this tool is for the keyword ROM, which is retired (the last
+// ROMs are in deprecated/rom). It is left as it was.
+// END DEPRECATED 20261208 - ROM library targets
 // romwhy.js - which library sections the keyword ROM (Library: ROM) leaves out, and why: a
 // section that uses a label nothing in the ROM defines is dropped, then whatever uses that
 // section, and so on. When genrom.js stops on "... moved: variables and constants keep their

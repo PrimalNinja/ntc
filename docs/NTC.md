@@ -265,10 +265,11 @@ Files (ES5, no node, no Python):
 | `asm/ntc_plat_cpccard.asm`, `ntc_plat_cpc9990.asm` | `cpc` with the console on an MSX V9938 card (AMSDAP, &FF88) or a V9990 (&FF60) |
 | `asm/ntc_lib_vdp.asm` | the video chip consoles and the VDP / V9990 classes' engines |
 | `asm/ntc_lib_cpc.asm`, `ntc_lib_msx.asm`, `ntc_lib_nxt.asm`, `ntc_lib_dot.asm`, `ntc_lib_ep.asm` | a Z80 machine's own library parts: the CPC's banks and the paging manager, the MSX's mapper, the Next's MMU and DOS calls, a dot command's pages, the Enterprise's segments |
-| `asm/ntc_plat_zxn.asm`, `ntc_plat_zxndot.asm`, `ntc_plat_zxndotl.asm`, `ntc_plat_msxdos.asm`, `ntc_plat_colecovision.asm`, `ntc_plat_ep128.asm`, `ntc_plat_cyborgos.asm`, `ntc_plat_cyborgoshh.asm`, `ntc_plat_baremetal.asm` | the other Z80 platforms (docs/targets.md has every platform in one table); `ntc_plat_pcw16.asm`, `ntc_plat_ti83.asm`, `ntc_plat_trs80.asm`, `ntc_plat_system80.asm` are drafts |
+| `asm/ntc_plat_zxn.asm`, `ntc_plat_zxndot.asm`, `ntc_plat_zxndotl.asm`, `ntc_plat_msxdos.asm`, `ntc_plat_colecovision.asm`, `ntc_plat_ep128.asm`, `ntc_plat_zeal.asm`, `ntc_plat_zealos.asm`, `ntc_plat_cyborgos.asm`, `ntc_plat_cyborgoshh.asm`, `ntc_plat_baremetal.asm` | the other Z80 platforms (docs/targets.md has every platform in one table); `ntc_plat_pcw16.asm`, `ntc_plat_ti83.asm`, `ntc_plat_trs80.asm`, `ntc_plat_system80.asm` are drafts |
 | `asm/ntc_lib_68k.asm` with `ntc_plat_md.asm`, `ntc_plat_x68000.asm`, `ntc_plat_neogeo.asm`, `ntc_plat_neocd.asm`, `ntc_plat_amiga.asm` (`ntc_plat_ti89.asm` a skeleton) | the 68000: A7 the thread in user mode (docs/md.md, x68000.md, neogeo.md, amiga.md) |
 | `asm/ntc_lib_m65.asm` with `ntc_plat_m65.asm`, `ntc_plat_c64reu.asm` | the 45GS02 (the MEGA65) and the 6502 (a Commodore 64 with an REU: the thread in the REU, run through windows in page 1) (docs/m65.md, c64reu.md) |
 | `asm/ntc_lib_x86.asm` with `ntc_plat_towns.asm` | the 80386 (the FM Towns): ESP the thread in ring 3, nasm (docs/towns.md) |
+| `asm/ntc_lib_arm.asm` with `ntc_plat_cmm2.asm` | the ARM (the Colour Maximite 2's Cortex-M7, Thumb-2): r10 the thread, SP a real stack, GNU assembler (docs/cmm2.md) |
 | `asm/neogeo_sound_z80.asm` | the Neo Geo's Z80 sound driver (not threaded code) |
 | `lib/<platform>/*.cls` | the platform classes: `StdIO.cls` (console), `System.cls` (what the machine is), `FileSystem.cls` (files), `Memory.cls` (RAM pages, heap), `List.cls` (linked lists); the CPC platforms also `Graphics.cls` and `Keys.cls` (keys held down, joysticks) |
 | `../docs/requirements.md` | What you need to use NTC, rebuild its generated files and run the tests; the targets it builds for |
@@ -418,6 +419,8 @@ AMSDOS RSXs) and `System.Command` (any RSX, KL FIND COMMAND + KL FAR PCALL); `cp
   class methods can jump straight to `ntc_plat_putc`, `kw_printint` and so on.
 
 ### The keyword library ROMs (Library: ROM, cpc / cpcmin / cpcfw)
+
+**Deprecated 20261208.** The ROM library targets (cpcrom, cpcminrom, cpcfwrom - `Option Library ROM`, Library: in ROM, `--library=rom`) are retired: the compiler refuses the option, `test/genrom.js` is switched off, and nothing builds or tests them. The code is still in place, commented out or unreached, under the marker `DEPRECATED 20261208 - ROM library targets`. The last NTCCPC.ROM, NTCMIN.ROM and NTCFW.ROM (with .ASM and .sym) and the last builds for the three targets are in `deprecated/` (its README.md says how to bring them back). What follows describes it as it was.
 
 The library can live in a 16K background ROM instead of in each program (`Option Library
 ROM`, `library: 'rom'`, GUI **Library: in ROM**). One ROM per platform, each with its own
@@ -729,7 +732,7 @@ variables, `Declare`.
   again (KL ROM WALK / KL INIT BACK per ROM, DE = `ntc_end`, HL = `#ABFF`) unless CAS IN OPEN
   is already AMSDOS's far call (`#DF` at `#BC77`: the program was CALLed and they run).
   `RUN"` of a binary resets the firmware and drops them. Writes `NTC_ROMENABLE equ 0 / 1`.
-- `Option Library ROM | RAM` (cpc, cpcmin, cpcfw): the keyword library in the platform's ROM -
+- `Option Library ROM | RAM` (cpc, cpcmin, cpcfw; **deprecated 20261208: `ROM` is refused - see `deprecated/`**): the keyword library in the platform's ROM -
   see "The keyword library ROMs" in section 4.
 - `VarPtr(name)`: the address of a variable's value or a fixed size array's first element
   (a read only word, like `AddressOf`), for `FileSystem.Load` / `Save` and `#asm`.
@@ -1327,6 +1330,8 @@ library text, every platform file and the platform classes) and `js/ntc_examples
 there).
 
 ### genrom.js - the keyword library ROM
+
+**Deprecated 20261208.** The ROM library targets (cpcrom, cpcminrom, cpcfwrom - `Option Library ROM`, Library: in ROM, `--library=rom`) are retired: the compiler refuses the option, `test/genrom.js` is switched off, and nothing builds or tests them. The code is still in place, commented out or unreached, under the marker `DEPRECATED 20261208 - ROM library targets`. The last NTCCPC.ROM, NTCMIN.ROM and NTCFW.ROM (with .ASM and .sym) and the last builds for the three targets are in `deprecated/` (its README.md says how to bring them back). What follows describes it as it was.
 
 ```
 node genrom.js [platform]       (cpcfw; needs sjasmplus)

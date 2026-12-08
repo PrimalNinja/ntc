@@ -1,0 +1,14 @@
+vol A,H cur A
+sel0 H
+save0 exists-10 size300-2
+load300 bad0 small-8
+big020001 bad0
+open-10000
+[first line] eof0 [second]65-1-7
+seek0 [line]0
+update [First line]0
+nofile-2 mode-11 rename-1
+dir-14
+del0000-9
+caps-1014
+end

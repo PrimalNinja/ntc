@@ -596,8 +596,11 @@ A game can have several services open at once: the display, the music, the maths
 | `md`, `m65` | the Mega Drive (68000) and MEGA65 (45GS02): `cpc` equivalents for their own, unrelated targets |
 | `zxndot`, `zxndotl` | a Next dot command: a tool run from BASIC that returns to it; BASIC's screen and keyboard, pages from NextZXOS |
 | `ep128` | the Enterprise 128, taken from EXOS: a `cpc` equivalent (own screen, keys, interrupt; the machine's segments as `Memory` pages) |
+| `zeal` | the Zeal 8-bit Computer, as its ROM: a `cpc` equivalent (own screen - the video board's text -, keys, interrupt; the machine's RAM as `Memory` pages) |
+| `zealos` | the Zeal 8-bit Computer under Zeal 8-bit OS: a program the OS loads - the OS's console and files (`FileSystem`), own keys and interrupt, pages of RAM from the OS as `Memory` pages. `#If NTC_ZEAL` holds here too (the same machine) |
 | `x68000`, `neogeo`, `neocd`, `amiga` | the other 68000 machines: `cpc` equivalents for theirs (a boot disc or a cartridge that takes the machine) |
 | `towns` | the FM Towns (80386): the same, a boot disc with no Towns OS |
+| `cmm2` | the Colour Maximite 2 (ARM): a program MMBasic loads; the console is MMBasic's, the rest of the machine through its firmware |
 | `c64reu` | a Commodore 64 with an REU (6502): takes the machine, the KERNAL kept for disc files only; the program lives in the REU |
 | `pcw16`, `ti83`, `ti89`, `trs80`, `system80` | drafts: they compile, none has been run (`targets.md`) |
 | `baremetal` | a machine NTC doesn't know: do everything from scratch (fill in the platform routines and classes) |

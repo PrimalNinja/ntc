@@ -13,7 +13,7 @@ machine.
 
 Build-box note (a sandbox limitation, *not* a maturity one): the Z80 targets assemble here with
 sjasmplus; the 68000 targets (`md`, `x68000`, `neogeo`, `neocd`, `amiga`, `ti89`), the 45GS02 `m65` and the
-6502 `c64reu` assemble with vasm / vasm6502, and the 80386 `towns` with nasm, **on your machine** — the cloud box only lacks those assemblers.
+6502 `c64reu` assemble with vasm / vasm6502, the 80386 `towns` with nasm and the ARM `cmm2` with clang or the Arm GNU Toolchain, **on your machine** — the cloud box only lacks those assemblers.
 
 ## 1. The targets
 
@@ -39,6 +39,7 @@ sjasmplus; the 68000 targets (`md`, `x68000`, `neogeo`, `neocd`, `amiga`, `ti89`
 | `md` | 68000 | ROM + 64K work RAM | VDP | stable (games shipped; assembles with vasm on your machine) |
 | `x68000` | 68000 | the Sharp X68000: a 2HD floppy image (.XDF) that boots itself, no Human68k; SP=thread in user mode, a supervisor call (`trap #1`); variables and arrays at `$2400`-`$7FFF` (23K), code and strings the rest of RAM | 96 x 32 text (the ROM's font) | stable (TIANLONG runs on it: `docs/x68000.md`) |
 | `towns` | 80386 | the Fujitsu FM Towns: a 2HD floppy image that boots itself into 32 bit protected mode, no Towns OS; ESP=thread, the program in ring 3; variables and arrays at `$1000`-`$FFFF` (60K), about 600K of code and strings, files past the program loaded to `$100000` on | 80 x 25 text on the 640 x 400 screen (the ROM's font) | stable (TIANLONG runs on it: `docs/towns.md`) |
+| `cmm2` | ARM (Cortex-M7, Thumb-2) | the Colour Maximite 2: a program MMBasic loads (`RUN "NAME.APP"`, firmware 7.00 on), the image linked for `$D1800000` with relocations; r10 = thread (not SP: an interrupt pushes on the stack in use), SP a real stack; variables and arrays in 64K after the code, the rest of the program's memory free (`Memory`) | MMBasic's console in the mode it has (800 x 600: 100 x 50) | draft (first stage: NTC's self tests on an emulated Cortex-M7 with a stand-in for the firmware: `docs/cmm2.md`) |
 | `m65` | 45GS02 | MEGA65, large RAM | native | stable (assembles with vasm6502 on your machine) |
 | `c64reu` | 6502 | a stock Commodore 64 with an REU: a PRG at `$0801` that takes the machine. The thread is in the REU and runs through three 64 byte windows in page 1; the C64's own memory holds the library, variables and arrays. A thread of up to 65K (`--split`: a file of its own) beside 51K in the C64; `Option Lot` cuts a bigger program into lots of the REU, 64K of code and 32K of workspace each | 40 x 25 text, own font | draft (first build: `docs/c64reu.md`; assembles with vasm6502) |
 | `pcw16` | Z80 | 1MB in 64×16K blocks, 4 quarters (Rosanne) | Rosanne OS | draft |
@@ -46,12 +47,16 @@ sjasmplus; the 68000 targets (`md`, `x68000`, `neogeo`, `neocd`, `amiga`, `ti89`
 | `neocd` | 68000 (+Z80 sound) | CD (.cue: IPL.TXT and its files, CD audio tracks), SP=thread in user mode, variables at `$0F8000` | fix-layer | draft (builds discs: `docs/neogeo.md` section 7) |
 | `amiga` | 68000 | boot disc (.adf): takes the machine from Kickstart, SP=thread in user mode, variables at `$0400`, program at `$10000`; chip / slow / fast RAM found at the start | 80 x 32 text (one bitplane) | draft (first stage: `docs/amiga.md`) |
 | `ep128` | Z80 | an EXOS program file at `#0100` (.COM, up to 47K): takes the machine from EXOS, own screen, keys and frame interrupt; every free 16K segment found at the start is a `Memory` page (128K to 4 MB) | 40 x 25 / 80 x 25 text (Nick, 2 colours) | draft (first stage, EXOS 2.0 / 2.1 / 2.4, 128K to 3.7 MB: `docs/ep128.md`) |
+| `zeal` | Z80 | the machine's ROM image (.ROM): 256 bytes of start code copy it to RAM, the program at `#0100` with the whole 64K as RAM; own keys (PS/2) and frame interrupt; the 448K above its 64K are `Memory` pages (the MMU's 16K pages) | the video board's text, 80 x 40 / 40 x 20, 16 colours | draft (first stage, in the Zeal Native Emulator: `docs/zeal.md`) |
+| `zealos` | Z80 | a Zeal 8-bit OS program (.BIN): loaded by the OS at `#4000`, run from `#8000`; the OS's calls for the console, files and the end; own keys (PS/2) and frame interrupt while it runs; pages of RAM asked of the OS are `Memory` pages | the OS's text screen, 80 x 40, 16 colours | draft (first stage, under Zeal 8-bit OS in the Zeal Native Emulator: `docs/zealos.md`) |
 | `ti83` | Z80 | flat, program at `#9D95` | TI-OS (`_PutС`), 16×8 | draft |
 | `ti89` | 68000 | AMS, nostub | direct LCD | skeleton (assembles with vasm on your machine) |
 | `trs80` | Z80 | flat, program `~#5200`, screen `#3C00` | direct video, 64×16 | draft |
 | `system80` | Z80 | `;@base trs80` (Model I clone) | direct video, 64×16 | draft |
 | `baremetal` | Z80 | template (fill in) | - | template |
 | `test` | Z80 | host harness | port I/O | harness |
+
+**Deprecated 20261208: `cpcrom`, `cpcminrom`, `cpcfwrom`** - `cpc`, `cpcmin` and `cpcfw` built with the keyword library in a ROM (`Option Library ROM`; NTCCPC.ROM, NTCMIN.ROM, NTCFW.ROM). Retired: the compiler refuses the option and nothing builds them. The last ROMs and the last builds are in `deprecated/`.
 
 ## 2. Graphics family
 
@@ -65,7 +70,7 @@ The deciding split is **bitmap vs tile/sprite**, because it sets the whole drawi
 
 | Family | Platforms |
 |---|---|
-| Bitmap | `cpc` (native), `pcw16`, PCW 8256, `trs80`, `system80`, `ti83`, `ti89`, Sharp G850, `m65`, `ep128` (Nick), `amiga` (bitplanes; its hardware sprites are not classed) |
+| Bitmap | `cpc` (native), `pcw16`, PCW 8256, `trs80`, `system80`, `ti83`, `ti89`, Sharp G850, `m65`, `ep128` (Nick), `zeal` and `zealos` (the video board's bitmap; `zealos` has its tiles, sprites and copper too: `Vdp`), `amiga` (bitplanes; its hardware sprites are not classed) |
 | Tile/sprite | `sc3000`, `colecovision`, `md`, `neogeo`, `neocd`, `c64reu` (characters and the 8 sprites) |
 | Both | `msx` (TMS9918 tiles **and** V9938 bitmap+sprites), `zxn` (Layer 2 **and** HW sprites + tilemap), `x68000` (a graphics page **and** sprites **and** a text plane), `towns` (two bitmap layers **and** sprites) |
 
@@ -85,6 +90,7 @@ see the gaps). Measured by capability, not method count.
 | `md` | `Vdp`, `Pad`, `Keys`, `Psg`, `Pcm`, `Z80` | tiles + HW sprites, the sprite table, scrolling by cell and by line; DPCM music on the YM2612's DAC by a Z80 player (`docs/md.md`) |
 | `x68000` | `Vdp`, `Keys`, `Pcm`, `Opm` | 256 x 256 in 256 colours: sprites, graphics page 0 with up to 4 raster splits, the text plane; ADPCM music, the YM2151's registers; no tile layers, no files (`docs/x68000.md`) |
 | `towns` | `Vdp`, `Keys`, `Pcm`, `Memory` | 256 x 240, 2 layers of 32768 colours: sprites, a backdrop in 4 scrolled bands, words; ADPCM music and 4 channels of effects (the RF5C68); no tile layers, no files, no CD (`docs/towns.md`) |
+| `cmm2` | `Graphics`, `Keys`, `Memory` | lines on the page MMBasic draws on; keys held; the program's free memory. No sprites, sound or files yet (`docs/cmm2.md`) |
 | `m65` | `Vic`, `Joy`, `Sid` | the screen, the palette, sprites, stamps, boxes, a star field; joysticks; the SIDs (`docs/m65.md`) |
 | `zxn` | `Graphics` (10), `Stream` | lines on Layer 2 (320 x 200, double buffered) in the library; hardware sprites, Layer 2 polygons and the palette are the game library's `Zxn` class (`src/hwlib/lib`) and NTC3D's `Nx` (`src/ntc3d`), which a project adds itself |
 | `cpm`, `cyborgos`, `cyborgoshh` | (inherited `Graphics`) | CyborgOS really draws through **the Pi (Cyborg Pi) or RVDU**, not a per-platform class |
@@ -92,6 +98,8 @@ see the gaps). Measured by capability, not method count.
 | `neogeo`, `neocd` | `Vdp`, `Keys`, `Pad`, `Pcm`, `Psg`, `Fm`, `Cdda`, `Sound` | sprites (a table of 128, any sprite straight), a backdrop of sprites in four scrolled bands, palettes, the fix layer's cells; ADPCM music and samples, the SSG, FM registers (`docs/neogeo.md` section 3) |
 | `amiga` | `Graphics`, `Memory`, `Keys`, `Loader` | lines on the console's bitplane; no sprite, blitter or sound classes yet; blocks of chip and other RAM, keys held and two joysticks, files off the game's discs (one to four drives, discs changed) (`docs/amiga.md`) |
 | `ep128` | `Graphics`, `Memory`, `Keys` | lines on the console's bitmap; no colour modes, sound or file classes yet; the machine's segments as pages (`Option Memory Heap Pages`), keys held, the built in joystick and both control ports (`docs/ep128.md`) |
+| `zeal` | `Graphics`, `Memory`, `Keys` | lines on the video board's 320 x 200 bitmap; no tiles, sprites, sound or file classes yet; the machine's RAM as pages (`Option Memory Heap Pages`), keys held, the cursor keys and Space as a joystick, `StdIO.Colour` (`docs/zeal.md`) |
+| `zealos` | `Graphics`, `Memory`, `Keys`, `FileSystem`, `Vdp`, `Psg`, `Pcm`, `Stream`, `Pad`, `Loader` | as `zeal`, and the video board's tiles, sprites, colours and copper, its four voices and sample voice, a SNES pad, `Option Page` (page files); files through Zeal 8-bit OS's calls (`Load`, `Save`, open files, `Seek`, folders' entries, the disks); `System.CommandLine()` (`docs/zealos.md`) |
 | `c64reu` | `Reu`, `Task`, `Disk`, `Vic`, `Sid`, `Keys`, `Joy` | the REU as the program's memory (blocks, rows, fills), up to 32 tasks, files off the disc into the REU, the 8 sprites and the program's own characters, three SID voices, keys held, both joysticks (`docs/c64reu.md`) |
 | `ti83`, `ti89`, `trs80`, `system80` | `Graphics` | lines on the LCD / the block graphics; console otherwise |
 | `pcw16` | `Graphics` (in memory only) | console only so far; `Graphics` draws into a picture in memory that nothing shows yet |
@@ -107,8 +115,11 @@ Since 20261126-6 the line class of the CPC and the Next is on these too (BASIC: 
 | `neogeo`, `neocd` | 80 x 112 | 1-16: fix palettes 0-15 | the fix layer's cells show block tiles of 2 x 4 dots (tiles 256-511, which `ngbuild.js` puts in the S ROM beside the font); a cell holds text or dots |
 | `x68000` | 256 x 256 | 1-255: the graphics page's palette | `Vdp.GPixel` / `Vdp.GPlot` (the first line calls `Vdp.Init` and makes colour 1 white) |
 | `towns` | 256 x 240 | 1 white, else a 15 bit colour | `Vdp.GPixel` / `Vdp.GPlot` on the back layer (the first line calls `Vdp.Init`; `Print` is the 640 x 400 console's, so use `Vdp.Text` after it) |
+| `cmm2` | the mode's (800 x 600 as the machine starts) | 1 white, else the pixel's own value (256 colours: RGB332) | the page MMBasic draws on, written straight into its memory; text and lines share it |
 | `amiga` | 640 x 256 (200 NTSC) | on / off | the console's bitplane; text and lines share it |
 | `ep128` | 320 x 200 (`Mode 1`), 640 x 200 (`Mode 2`) | on / off | the console's bitmap; text and lines share it |
+| `zeal` | 320 x 200 | 256 colours (the board's palette) | the video board's bitmap mode; text or the bitmap, not both |
+| `zealos` | 320 x 200 | 256 colours (the board's palette) | as `zeal` |
 | `m65` | 320 x 200 | 1-255: the palette's entries | the `Vic` class's screen (`Vic.Box` a dot at a time, the first line turns it on); 8K of RAM for a copy; text shows at `Vic.Update` |
 | `c64reu` | 80 x 50 | 1-15: the C64's colours | block characters 128-143 on the text screen; a cell holds text or dots |
 | `trs80`, `system80` | 128 x 48 | on / off | the machine's block graphics; a cell holds text or dots |
@@ -123,10 +134,12 @@ Since 20261126-6 the line class of the CPC and the Next is on these too (BASIC: 
   not in the platform's own library.
 - `cyborgos` graphics completeness isn't in this table - its path is the Pi (Cyborg Pi) or RVDU
   (Cyborg Pi's `clients/unidos`, `pi-bridge.md`).
-- `amiga` and `ep128` are first stages: memory, keys and (the Amiga) files, no graphics or sound
+- `amiga`, `ep128` and `zeal` are first stages: memory, keys and (the Amiga) files, lines only, no sound
   classes. The Amiga's are the next ones wanted (a `Vdp` and a `Pcm` in the other 68000 machines'
   shapes).
 - `x68000` and `towns` have no tile layers and no file classes; the FM Towns' CD is not used.
+- `cmm2` is a first stage: the console, keys, memory and lines. Files, sound, sprites and screen
+  modes are the firmware's to give and are not classed yet.
 - `c64reu`: no class that writes files; bitmap mode is not classed.
 - The recent targets (`pcw16`, `ti83`, `ti89`, `trs80`, `system80`) are console-only; the
   normalised display layer (below) is how they get graphics without hand-rolling each one.

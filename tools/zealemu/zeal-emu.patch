@@ -1,0 +1,137 @@
+diff -ru a/hw/keyboard.c b/hw/keyboard.c
+--- a/hw/keyboard.c	2026-12-08 19:02:39.771487498 +1100
++++ b/hw/keyboard.c	2026-12-08 19:02:39.772654778 +1100
+@@ -7,6 +7,7 @@
+ 
+ #include <stdint.h>
+ #include <stdio.h>
++#include "hw/zeal.h"
+ #include <stdlib.h>
+ #include <inttypes.h>
+ #include <assert.h>
+@@ -125,10 +126,22 @@
+     [ZEAL_KEY_GRAVE]         = 0x0E,
+ };
+ 
++static int kb_unread = 0;
++static FILE* kb_f = NULL;
++static void kb_loaded(uint8_t code, keyboard_t* kbd)
++{
++    zeal_t* m = (zeal_t*) kbd->pio->machine;
++    static FILE* f = NULL; static int checked = 0;
++    if (!checked) { const char* n = getenv("ZEAL_KBLOG"); checked = 1; if (n) f = fopen(n, "w"); kb_f = f; }
++    if (f) { fprintf(f, "%s %02X %04X\n", kb_unread ? "LOST-BEFORE" : "code", (unsigned) code, (unsigned) m->cpu.pc); fflush(f); }
++    kb_unread = 1;
++}
+ static uint8_t io_read(device_t* dev, uint32_t addr)
+ {
+     keyboard_t* keyboard = (keyboard_t*) dev;
+     (void) addr;
++    if (kb_f && kb_unread) { zeal_t* m = (zeal_t*) keyboard->pio->machine; fprintf(kb_f, "  read at %04X\n", (unsigned) m->cpu.pc); }
++    kb_unread = 0;
+ 
+     return keyboard->shift_register;
+ }
+@@ -154,6 +167,7 @@
+ {
+     if (keyboard->state == PS2_IDLE) {
+         fifo_pop(&keyboard->queue, &keyboard->shift_register);
++        kb_loaded(keyboard->shift_register, keyboard);
+         keyboard->pin_state = 0;
+         pio_set_b_pin(keyboard->pio, IO_KEYBOARD_PIN, keyboard->pin_state);
+         keyboard->state = PS2_ACTIVE;
+@@ -181,6 +195,7 @@
+         case PS2_INACTIVE:
+             /* Gap between bytes complete, back to idle. Try to send next key. */
+             if (fifo_pop(&kb->queue, &kb->shift_register)) {
++                kb_loaded(kb->shift_register, kb);
+                 kb->pin_state = 0;
+                 pio_set_b_pin(kb->pio, IO_KEYBOARD_PIN, kb->pin_state);
+                 kb->state = PS2_ACTIVE;
+diff -ru a/hw/ram.c b/hw/ram.c
+--- a/hw/ram.c	2026-12-08 19:02:39.777501339 +1100
++++ b/hw/ram.c	2026-12-08 19:02:39.778667553 +1100
+@@ -56,6 +56,7 @@
+         return 2;
+     }
+ #endif
++    { const char* f = getenv("ZEAL_RAMFILL"); unsigned x = 12345; for (size_t i = 0; i < r->size; i++) { x = x * 1103515245u + 12345u; r->data[i] = f ? (uint8_t)(x >> 16) : 0; } }  /* scratch: RAM as at power-on (not all 0) */
+ 
+     device_init_mem(DEVICE(r), "ram_dev", ram_read, ram_write, r->size);
+     r->parent.mem_region.dma_access_can_defer = ram_dma_access_can_defer;
+diff -ru a/hw/z80.c b/hw/z80.c
+--- a/hw/z80.c	2026-12-08 19:02:39.783497051 +1100
++++ b/hw/z80.c	2026-12-08 19:02:39.784664580 +1100
+@@ -1,3 +1,5 @@
++#include <stdlib.h>
++#include <stdio.h>
+ /**
+  * SPDX-FileCopyrightText: 2019 superzazu/Nicolas Allemand <contact@nicolasallemand.com>; 2024-2025 Zeal 8-bit Computer
+  * <contact@zeal8bit.com>; David Higgins <zoul0813@me.com>
+@@ -818,6 +820,32 @@
+         return;
+     }
+ 
++    {   /* PROF (scratch): cycles by PC and by SP, written at exit: ZEAL_PROF=file, from ZEAL_PROF0 cycles on */
++        static int pon = -1; static unsigned long* hp; static unsigned long* hs; static unsigned long last, from; static FILE* pf;
++        if (pon < 0) { const char* n = getenv("ZEAL_PROF"); pon = 0; if (n) { pon = 1; pf = fopen(n, "w"); hp = calloc(65536, sizeof(long)); hs = calloc(65536, sizeof(long)); from = getenv("ZEAL_PROF0") ? strtoul(getenv("ZEAL_PROF0"), 0, 0) : 0; } }
++        if (pon) {
++            if (z->cyc >= from) { hp[z->pc] += z->cyc - last; hs[z->sp] += z->cyc - last; }
++            last = z->cyc;
++            if (pon == 1 && getenv("ZEAL_PROF1") && z->cyc >= strtoul(getenv("ZEAL_PROF1"), 0, 0)) {
++                pon = 2;
++                for (int i = 0; i < 65536; i++) if (hp[i]) fprintf(pf, "P %04X %lu\n", i, hp[i]);
++                for (int i = 0; i < 65536; i++) if (hs[i]) fprintf(pf, "S %04X %lu\n", i, hs[i]);
++                fclose(pf);
++            }
++        }
++    }
++    {   /* DIAG (scratch): how long an interrupt waited */
++        static unsigned long lat_start = 0; static unsigned lat_pc = 0; static int on = -1;
++        if (on < 0) on = getenv("ZEAL_LAT") ? atoi(getenv("ZEAL_LAT")) : 0;
++        if (on) {
++            if (z->int_pending && !z->iff1 && lat_start == 0) { lat_start = z->cyc; lat_pc = z->pc; }
++            if (z->int_pending && z->iff1) {
++                if (lat_start && z->cyc - lat_start > (unsigned long)on)
++                    fprintf(stderr, "LAT %lu from PC=%04x to PC=%04x\n", z->cyc - lat_start, lat_pc, z->pc);
++                lat_start = 0;
++            }
++        }
++    }
+     if (z->int_pending && z->iff1) {
+         z->int_pending = 0;
+         z->halted      = 0;
+diff -ru a/hw/zvb/zvb.c b/hw/zvb/zvb.c
+--- a/hw/zvb/zvb.c	2026-12-08 19:02:39.789785120 +1100
++++ b/hw/zvb/zvb.c	2026-12-08 19:02:39.791043140 +1100
+@@ -782,6 +782,7 @@
+             zvb->need_render = true;
+             zvb->status.v_blank = 1;
+             zvb->vblank_count++;
++            { static FILE* vf = NULL; static int vc = 0; if (!vc) { const char* n = getenv("ZEAL_VBLOG"); vc = 1; if (n) vf = fopen(n, "w"); } if (vf) { fputc('V', vf); fflush(vf); } }
+             zvb->blank_latches |= ZVB_VBLANK_LATCH;
+             zvb_text_info_t info;
+             zvb_text_update(&zvb->text, &info);
+diff -ru a/hw/zvb/zvb_sound.c b/hw/zvb/zvb_sound.c
+--- a/hw/zvb/zvb_sound.c	2026-12-08 19:02:39.795856833 +1100
++++ b/hw/zvb/zvb_sound.c	2026-12-08 19:02:39.797030733 +1100
+@@ -446,6 +446,19 @@
+     }
+     sound->settle_clocks = SOUND_VOICE_PIPELINE_CLOCKS;
+     zvb_sample_table_t* tbl = &sound->sample_table;
++    {   /* NTC test aid (not the emulator's own): ZEAL_SNDLOG=file logs every sound register write */
++        static FILE* log_file = NULL;
++        static int log_checked = 0;
++        if (!log_checked) {
++            const char* name = getenv("ZEAL_SNDLOG");
++            log_checked = 1;
++            if (name != NULL) { log_file = fopen(name, "w"); }
++        }
++        if (log_file != NULL) {
++            fprintf(log_file, "%X %02X %02X\n", (unsigned) port, (unsigned) value, (unsigned) sound->enabled_voices);
++            fflush(log_file);
++        }
++    }
+ 
+     switch (port) {
+         case REG_FREQ_LOW:

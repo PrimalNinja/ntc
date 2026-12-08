@@ -46,10 +46,13 @@ Fixed) on every Z80 platform. x = there, b = from the base, - = not there.
    zxndot        x      x     -       x      x    x     -       -    -      x
    zxndotl       x      b     -       b      b    b     -       -    -      x
    ep128         x      x     -       x      x    x     -       -    -      x
+   zeal          x      x     -       x      x    x     x       -    -      x
+   zealos        x      x     x       x      x    x     x       -    -      x
    md            x      x     -       -      x    -     -       -    -      -       Pad, Psg, Vdp, Z80, Pcm
    m65           x      x     -       -      -    -     -       -    -      -       Joy, Sid, Vic
    x68000        x      x     -       -      x    -     -       -    -      -       Vdp, Pcm, Opm
    towns         x      x     -       x      x    -     -       -    -      -       Vdp, Pcm
+   cmm2          x      x     -       x      x    -     -       -    -      -
    neogeo        x      x     -       -      x    -     -       -    -      -       Vdp, Pad, Pcm, Psg, Fm, Cdda, Sound
    neocd         b      b     -       -      b    -     -       -    -      -       (neogeo's)
    amiga         x      x     -       x      x    -     -       -    -      -       Loader

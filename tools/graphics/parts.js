@@ -261,6 +261,60 @@ Private Function Spread(ByVal n As Integer) As Integer
 End Function`
 };
 
+o.cmm2 = {
+	header: `
+' Graphics - drawing on the Colour Maximite 2's screen: the page MMBasic draws on, in the mode
+' it has (800 x 600 with 256 colours as the machine starts), written straight into its memory.
+' NTC platform class: Colour Maximite 2. The size is the mode's, read from the firmware at the
+' first line. Print and the lines share the one picture. Pen 1 is white (the pen that shows, as
+' on the CPC); any other pen is the pixel's own value in that mode (256 colours: RGB332; 65536:
+' RGB565). Pen 0 draws nothing.`,
+	w: 'm_w', wexpr: 'Wide()', h: 'm_h', hexpr: 'High()', pennote: '1 = white, else the pixel\'s value in the mode; 0 = none',
+	vars: 'Private m_w As Integer, m_h As Integer',
+	start: `
+  m_w = Wide()
+  m_h = High()`,
+	dot: `
+  If m_pen = 0 Then
+    Exit Sub
+  End If
+  Tog x, y, m_pen`,
+	extra: `
+' the page's width and height in pixels (asked of the firmware each time)
+Private Function Wide() As Integer
+#asm
+            POP r4
+            bl ntc_cm_gtarget
+            ldr r3, =ntc_cm_tgt
+            ldr r0, [r3, #4]
+            strh r0, [r4]
+#endasm
+End Function
+
+Private Function High() As Integer
+#asm
+            POP r4
+            bl ntc_cm_gtarget
+            ldr r3, =ntc_cm_tgt
+            ldr r0, [r3, #8]
+            strh r0, [r4]
+#endasm
+End Function
+
+' one dot of the page XORed with the pen
+Private Sub Tog(ByVal x As Integer, ByVal y As Integer, ByVal p As Integer)
+#asm
+            POP r4
+            ldrsh r0, [r4]
+            POP r4
+            ldrsh r1, [r4]
+            POP r4
+            ldrh r2, [r4]
+            bl ntc_cm_gdot
+#endasm
+End Sub`
+};
+
 o.amiga = {
 	header: `
 ' Graphics - drawing on the Amiga's screen: the console's own bitplane, 640 wide and as many
@@ -482,6 +536,97 @@ gdl_end:
 #endasm
 End Sub`
 };
+
+o.zeal = {
+	header: `
+' Graphics - drawing on the Zeal Video Board's bitmap: 320 x 200, a byte a dot (256 colours, the
+' board's palette). NTC platform class: Zeal 8-bit Computer. The board shows text or the bitmap,
+' not both: the first thing drawn puts it in its bitmap mode (the bitmap cleared), and Mode puts
+' the text back. The bitmap is in the board's own memory, so each dot puts its 16K in the Z80's
+' page 1 for the one byte and what was there back (interrupts are off: SP is the thread). Pen 0 draws
+' nothing; a dot is the byte there XORed with the pen (1-255: the palette's colour).`,
+	w: 320, h: 200, pennote: '0 = none, 1-255 = the palette\'s colour',
+	start: `
+  Clear`,
+	dot: `
+  If m_pen = 0 Then
+    Exit Sub
+  End If
+  Tog y * 320 + x, m_pen`,
+	extra: `
+' the board into its 320 x 200 bitmap mode, the bitmap all 0, colour 1 white
+Private Sub Clear()
+#asm
+            ld bc, #40F1            ; what is in page 1 now (read back: the page's number in the address's top bits)
+            in e, (c)
+            ld a, #40               ; the palette (the board's memory + #0E00): colour 0 black, colour 1 white
+            out (#F1), a
+            ld hl, #4E00
+            xor a
+            ld (hl), a
+            inc hl
+            ld (hl), a
+            inc hl
+            dec a
+            ld (hl), a
+            inc hl
+            ld (hl), a
+            ld d, #44               ; the bitmap: the board's memory + #10000, four 16K parts
+gzc_part:
+            ld a, d
+            out (#F1), a
+            ld hl, #4000
+gzc_zero:
+            ld (hl), 0
+            inc l
+            jr nz, gzc_zero
+            inc h
+            bit 7, h
+            jr z, gzc_zero
+            inc d
+            ld a, d
+            cp #48
+            jr nz, gzc_part
+            ld a, e
+            out (#F1), a
+            ld a, 3                 ; mode 3: the bitmap, 320 x 200
+            out (#9C), a
+#endasm
+End Sub
+
+' the bitmap's byte a (0-63999) XORed with m
+Private Sub Tog(ByVal a As Integer, ByVal m As Integer)
+#asm
+            pop hl
+            ld e, (hl)
+            inc hl
+            ld d, (hl)
+            pop hl
+            ld l, (hl)
+            ld bc, #40F1            ; what is in page 1 now
+            in h, (c)
+            ld a, d                 ; the 16K part the byte is in
+            rlca
+            rlca
+            and 3
+            add a, #44
+            out (#F1), a
+            ld a, d
+            and #3F
+            or #40
+            ld d, a
+            ld a, (de)
+            xor l
+            ld (de), a
+            ld a, h
+            out (#F1), a
+#endasm
+End Sub`
+};
+
+// (20261208-1) Zeal 8-bit OS: the same machine, the same class - the program runs from #8000
+// there (the platform moves it at its start), so the Z80's page 1 is free for the board's memory
+o.zealos = Object.assign({}, o.zeal, { header: o.zeal.header.replace('NTC platform class: Zeal 8-bit Computer.', 'NTC platform class: Zeal 8-bit OS (the Zeal 8-bit Computer).') });
 
 o.mem = {
 	platforms: ['baremetal', 'test', 'pcw16'],

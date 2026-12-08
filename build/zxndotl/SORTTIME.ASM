@@ -1248,6 +1248,12 @@ kw_turbo_off:
 kw_goto_iffalse:
 			pop hl
 			ret z
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			ret
 
@@ -1256,6 +1262,12 @@ kw_goto_iffalse:
 kw_goto_iffalse_n:
 			pop hl
 			jp z, ntc_xn
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			jp ntc_xn
 
@@ -1268,6 +1280,12 @@ kw_goto_ifzero_n:
 			or (hl)
 			pop hl
 			jp nz, ntc_xn
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			jp ntc_xn
 
@@ -1318,6 +1336,12 @@ ntc_for_le_n:
 			sbc hl, de			; limit - var, no carry = var <= limit
 			pop hl
 			jp c, ntc_xn
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			jp ntc_xn
 ; ntc_for_ge: jump to the label if var >= limit (loop again)
@@ -1335,6 +1359,12 @@ ntc_for_ge_n:
 			sbc hl, de			; var - limit, no carry = var >= limit
 			pop hl
 			jp c, ntc_xn
+	IFDEF NTC_ZEAL
+			ld sp, (ntc_csp)		; the Zeal (20261208-2): a waiting interrupt is let in at every branch taken, in Turbo too -
+			ei						; its keyboard sends a scan code once, the next 3.9 ms later, and a code not
+			nop						; taken by then is lost (a key stuck down, or not seen)
+			di
+	ENDIF
 			ld sp, hl
 			jp ntc_xn
 ntc_for_end_n:
@@ -2839,6 +2869,9 @@ mem_st_prog:
 ; machine (C4-C7 do nothing) reads main RAM's.
 mem_probe:
 		IF MEM_BANKS > 0
+	IFDEF NTC_ZEAL
+			call zl_mem_probe		; the Zeal: the RAM above the program's own 64K (ntc_plat_zeal.asm), sets mem_banks
+	ELSE
 	IFDEF NTC_MSXDOS
 			call msx_mem_probe		; MSX: the mapper's segments from MSX-DOS 2 (ntc_lib_msx.asm), sets mem_banks
 	ELSE
@@ -2928,6 +2961,7 @@ mem_pr_back:
 mem_pr_di:
 	ELSE
 			call nxt_mem_probe		; Next: the RAM probe (ntc_lib_nxt.asm), sets mem_banks
+	ENDIF
 	ENDIF
 	ENDIF
 	ENDIF
@@ -3133,6 +3167,9 @@ mem_tb_pend:
 ; mem_jbc - E = bank 0-63: BC = the port for its page 0 (B = #7F - E / 8,
 ; C = #C4 + (E and 7) * 8). Keeps DE, HL.
 mem_jbc:
+	IFDEF NTC_ZEAL
+			jp zl_mem_jbc			; the Zeal: 64K bank E -> its page 0's setting (ntc_plat_zeal.asm)
+	ENDIF
 	IFDEF NTC_MSXDOS
 			jp msx_mem_jbc			; MSX: 64K bank E -> its page 0's setting (ntc_lib_msx.asm)
 	ENDIF
@@ -3190,6 +3227,9 @@ mem_se_do:
 			dec hl
 			ld c, (hl)
 mem_se_out:
+	IFDEF NTC_ZEAL
+			jp zl_mem_se_out			; the Zeal: the page into page 1 (port #F1: ntc_plat_zeal.asm) -> mem_se_end
+	ENDIF
 	IFDEF NTC_MSXDOS
 			jp msx_mem_se_out			; MSX: the segment into page 1 (PUT_P1: ntc_lib_msx.asm) -> mem_se_end
 	ENDIF

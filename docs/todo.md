@@ -8,6 +8,29 @@ the list on 2026-11-26. Decisions and design notes kept for reference are at the
 The items marked (20261126-2) were gathered on 2026-11-26 from the NOT done / NOT run notes of
 builds 20261105-1 to 20261126-1 in build-info.txt; each names the build it comes from.
 
+## 1 ntc_parser.js - the parser
+- [ ] **The VBCC keywords for a class and a module** (Julian, 2026-12-07). VBCC has four
+      statements that NTC's port of its parser left out:
+          object <name> ... end object
+          module <name> ... end module
+      In VBCC they are real statements (matched on their first words like any other:
+      pvt_global_object, pvt_global_module, pvt_global_endmodule, pvt_global_endobject), and the
+      file loader only feeds the parser `object Name` or `module Name`, the file's lines, then the
+      closer. NTC does the opening and closing in its file loop by the file's extension, so
+      nothing in the source text can do it: one module or one class a file, always.
+      To do:
+      - `object <name>` and `class <name>` open the same thing, `end object` and `end class`
+        close it (either closer for either opener). Class and object are one meaning: both are
+        code and data at a place in the memory map
+      - `module <name>` ... `end module`
+      - a file with none of them is as now: the whole file is one module or one class by its
+        extension (the keywords stay implied). The file loop wraps each file in the pair, as
+        VBCC's does, so `.bas` and `.cls` files do not change
+      - several of them in one file, in any mix
+      - lines outside any block: a module named after the file
+      - `Option Class ...` applies to the class or object open at that point
+      - a flavour may then return more than one class / module from one source file
+
 ## 2 ntc_compiler.js - the compiler
 - [ ] Scalar strings' buffers (variables, locals, params, results, temps) after the program like
       the arrays, not in its file - their capacity bytes set at the start from a small table:
@@ -229,9 +252,28 @@ builds 20261105-1 to 20261126-1 in build-info.txt; each names the build it comes
 - [ ] (20261126-2) Natural flavour, not in it (docs/natural_flavour.md section 7): `each`, templates
       with marker words for your own verbs, type checking in the flavour, natural parts in a JS /
       PHP / Locomotive file (20261123-3)
+- [ ] **A VB3 flavour** (Julian, 2026-12-07; an idea, not decided). VB3 source is nearly NTC's
+      own text already, so it is the smallest flavour: read a VB3 project (`.MAK`: its `.BAS`,
+      `.FRM`, `.GLB` files), pass the modules through, and turn what NTC has not got into a remark
+      and a warning as the Locomotive flavour does. What it meets that is not syntax: Single /
+      Double (the Float class, or a warning), Currency, Variant (a fixed type, as for an undeclared
+      variable), strings over 40 characters (a size hint), `On Error` (none, by decision),
+      recursion (none: see 52, FrameSave / FrameLoad), `Declare` and VBX (refused). A `.FRM`
+      becomes a class (its controls the members, its event routines the methods) - which needs a
+      forms and events library to draw the controls and fire the events (6, the form creator).
+      With a VB3 decompiler in front (EXE -> `.BAS` / `.FRM`) it does what a p-code runner would,
+      compiled. Needs the parser's class / module keywords (1) to return a form and its code from
+      one file
 
 ## 6 The IDE
 - [ ] FUTURE: formRenderer for project forms (structured form creator)
+- [ ] **Split a file that has the class / module keywords** (Julian, 2026-12-07; needs 1). In the
+      IDE each file in the list is one module or one class and the keywords stay implied. When a
+      file dropped or opened has `object` / `class` / `module` blocks in it, cut it at them into
+      one entry each: `object Foo` or `class Foo` -> `Foo.cls`, `module Bar` -> `Bar.bas`, the
+      opening and closing lines dropped. Lines outside any block: a module named after the file.
+      A name already in the project: the free-name rule (a number added), and say so. Possible
+      partner, not needed: save a project as one text file with the keywords written back in
 
 ## 8 ntc_lib.asm - the Z80 runtime
 - [ ] split every library / platform section into code and data (53 data labels sit inside
@@ -294,6 +336,19 @@ builds 20261105-1 to 20261126-1 in build-info.txt; each names the build it comes
       336` when it is next built (20261116-5)
 - [ ] (20261126-2) ep128: file, graphics and sound classes (the first stage has StdIO, System,
       Memory, Keys, List) (20261125-1)
+- [ ] (20261208-1) zeal and zealos: the classes a game needs - the video board's tiles (two layers, their
+      scroll), its 128 sprites, the palette, the four voices and the sample table, the DMA - as
+      the game library's hardware class for the Zeal (what `Zxn` is for the Next); files off the
+      card (the board's SPI); the clock (I2C); a SNES pad on the user port. The first stage has
+      StdIO, System, Memory, Keys, List and Graphics' lines (20261208-1)
+- [ ] (20261208-1) zealos: `Option Page` classes (code in pages, loaded from the program's file:
+      the loader's file calls on the OS's); the flat 48K layout for a program with neither pages
+      nor graphics; the SNES pad as `Keys.Joystick(1)` (read when asked - no interrupt to miss,
+      the control for a Turbo game)
+- [ ] (20261208-1) ports of the Next games to the Zeal (Julian, 2026-12-08): the games are
+      turbo (28 MHz) games and the Zeal is 10 MHz - not a straight rebuild. The board's 16 x 16
+      tiles, hardware scroll, DMA and sprites take some of the work off the CPU; the game's own
+      logic they can't. To find out: the hardware class, then one sprite-heavy title measured
 - [ ] (20261126-2) the drafts: pcw16 (26 of 35
       examples assemble), ti83, trs80, system80; ti89 is a skeleton that only compiles (20261106-2,
       20261107-2, 20261107-3)
@@ -500,7 +555,7 @@ builds 20261105-1 to 20261126-1 in build-info.txt; each names the build it comes
 
 ## 49 More targets (the ZX Spectrum, the PRIMAL list)
 - [x] done since this was written (done.md, targets.md): zxndot, zxndotl, pcw16, ti83, ti89,
-      trs80, system80, neogeo, neocd, x68000, towns, amiga, ep128, c64reu
+      trs80, system80, neogeo, neocd, x68000, towns, amiga, ep128, c64reu, zeal
 - [ ] more hosts: ZX Spectrum, then more (the PRIMAL target list is the guide)
 - [ ] (20261126-2) a Commodore 64 without an REU ("might", 2026-11-25): a normal C64 program, the
       thread in the C64's own memory
@@ -524,6 +579,22 @@ builds 20261105-1 to 20261126-1 in build-info.txt; each names the build it comes
 - [ ] 3+ dimension array parameters (not planned unless needed)
 - [ ] `Format$` with dates / text patterns (`@`, `>`, `<`), `%`; Split's most parts (16)
       could be an option
+- [ ] **FrameSave / FrameLoad** (Julian, 2026-12-07; an idea, not decided). Recursion is only
+      stack-based frames: a private copy of a procedure's locals and parameters for each call
+      still running. Two statements give all of it, and only where asked: FrameSave puts the
+      procedure's frame away, FrameLoad brings it back (save, set the new parameters, call, load).
+      Locals stay at fixed addresses, so every other procedure pays nothing. Points:
+      - the frame is the parameters and the locals; the result must sit outside it
+      - where it goes need not be a RAM stack: a bank or expansion RAM (no main memory used, the
+        depth is the bank's), a file, the Pi's store; a numbered slot (`FrameSave n` /
+        `FrameLoad n`) in any order gives pause and resume, backtracking, and state kept
+        between runs
+      - a frame holding the address of a string or an array is only good while that is still there
+      - indirect recursion (A calls B, B calls A): A saves before calling B. The compiler has the
+        call graph (it already finds the cycles): warn when a procedure can reach itself with no
+        FrameSave on the way
+      - the same pair at the top and bottom of an interrupt routine covers a procedure called
+        from both the main program and the interrupt
 
 ## 53 ntc_lib_x86.asm - the 80386 runtime (the FM Towns)
 - [ ] (20261126-2) towns, not there yet: tile layers, files, the CD drive, the mouse, a Towns OS

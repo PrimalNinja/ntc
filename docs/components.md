@@ -35,10 +35,10 @@ not at the end, so the numbers in a section are not all in a row.
     ADPCM-A samples, ADPCM-B songs, CD audio requests); not threaded code
 13. The platform files ntc_plat_*.asm:
     - Z80: cpc, cpcfw, cpcmin, cpccard, cpc9990, cpm, cyborgos, cyborgoshh, msx, msxdos, msxcard,
-      msx9990, zxn, zxndot, zxndotl, sc3000, colecovision, ep128, pcw16, ti83, trs80, system80,
-      baremetal, test
+      msx9990, zxn, zxndot, zxndotl, sc3000, colecovision, ep128, zeal, zealos, pcw16, ti83, trs80,
+      system80, baremetal, test
     - 68000: md, x68000, neogeo, neocd, amiga, ti89
-    - 45GS02: m65. 6502: c64reu. 80386: towns
+    - 45GS02: m65. 6502: c64reu. 80386: towns. ARM: cmm2 (ntc_lib_arm.asm)
 14. ntc_rom_cpc.txt, ntc_rom_cpcfw.txt, ntc_rom_cpcmin.txt - the ROM builds' layouts
 
 ## The library classes (src/lib, one folder a platform; a class is joined when a program uses it)
@@ -48,16 +48,17 @@ not at the end, so the numbers in a section are not all in a row.
 56. ROMDiscFS.cls - cpc, cpcfw, cpcmin: the ROM disc, with FileSystem's method names
 55. Loader.cls - a file from where the program was run and nothing else of FileSystem: cpc,
     cpcfw, cpcmin, cpm, msx, sc3000, zxn, baremetal, test (NotSupported where there are no files);
-    the Amiga's own (its discs)
-17. Memory.cls - cpc, cpcfw, cpcmin, cpm, msx, msxdos, sc3000, zxn, zxndot, ep128, baremetal, test
-    (banks, pages, the window, RamSize / Pages); amiga and towns (blocks of the machine's RAM as
+    the Amiga's own (its discs); zealos's own (Zeal 8-bit OS's file calls, in BASIC)
+17. Memory.cls - cpc, cpcfw, cpcmin, cpm, msx, msxdos, sc3000, zxn, zxndot, ep128, zeal, zealos, baremetal,
+    test
+    (banks, pages, the window, RamSize / Pages); amiga, towns and cmm2 (blocks of the machine's RAM as
     Long addresses)
-18. Keys.cls - cpc, cpcfw, cpcmin, msx, msxdos, sc3000, zxn, zxndot, ep128, md, x68000, towns,
-    neogeo, amiga, c64reu (keys held; Joystick(n) with the same bits on every machine)
-19. List.cls - cpc, cpcfw, cpcmin, cpm, msx, sc3000, zxn, zxndot, ep128, baremetal, test;
+18. Keys.cls - cpc, cpcfw, cpcmin, msx, msxdos, sc3000, zxn, zxndot, ep128, zeal, zealos, md, x68000,
+    towns, neogeo, amiga, c64reu, cmm2 (keys held; Joystick(n) with the same bits on every machine)
+19. List.cls - cpc, cpcfw, cpcmin, cpm, msx, sc3000, zxn, zxndot, ep128, zeal, zealos, baremetal, test;
     cyborgos/COSList.cls (the same calls, the nodes in the hypervisor's heap)
 20. Graphics.cls - cpc, cpcfw, cpcmin, cpm, zxn (machine code); msx, sc3000, colecovision, md,
-    neogeo, x68000, towns, amiga, ep128, m65, c64reu, trs80, ti83, ti89 (BASIC, made by
+    neogeo, x68000, towns, amiga, ep128, zeal, zealos, m65, c64reu, trs80, ti83, ti89, cmm2 (BASIC, made by
     tools/graphics/gen.js; test/gfxregress.sh, test/graphics/)
 21. VDP.cls, V9990.cls - the MSX, the CPC's Powergraph, msxcard's VDP, the SC-3000
 22. z80/Float.cls, z80/Fixed.cls - the built-in floating point and 24.8 fixed point (every Z80 platform)
@@ -98,10 +99,16 @@ not at the end, so the numbers in a section are not all in a row.
     - mdbuild.py, mdrun.py, mdregress.sh - the Mega Drive (Genesis Plus GX); coleco/ - the ColecoVision
     - x68build.js, x68run.py, x68regress.sh - the X68000 (px68k)
     - townsbuild.js, townsrun.py, townsregress.sh, tsugaru-padset.patch - the FM Towns (Tsugaru)
+    - cmm2build.js, cmm2run.py, cmm2regress.sh, cmm2/ - the Colour Maximite 2 (the Unicorn CPU emulator
+      with a stand-in for the firmware)
     - ngbuild.js, ncdbuild.js, ngrun.py, ngregress.sh, ngbios.s, ngsys/ - the Neo Geo and Neo Geo CD
       (Geolith, NTC's stand-in BIOS)
     - amigabuild.js, amigarun.py, amigaregress.sh - the Amiga (PUAE)
     - epbuild.js, eprun.py, epregress.sh - the Enterprise 128 (ep128emu)
+    - zealbuild.js, zealrun.js, zealregress.sh, zeal/ - the Zeal 8-bit Computer (the Zeal Native
+      Emulator's headless build)
+    - zealosrun.js, zealosregress.sh, zealos/ - programs under Zeal 8-bit OS in the same emulator
+      (the OS's ROM image from tools/zealos/zosbuild.js)
     - c64build.js, c64run.py, c64regress.sh, c64/ - the Commodore 64 with an REU (VICE x64sc)
 34. regress.sh - the Z80 regression (the .bas tests with their .txt expected screens)
 35. gen.js, genbuild.js, genrom.js, genromdisc.js, gendsk.sh - the generators (ntc_lib.js, the
@@ -120,7 +127,8 @@ not at the end, so the numbers in a section are not all in a row.
     ngpcm.js: WAV to the V ROM), tools/adpcm/okiadpcm.js (songs for Pcm on the FM Towns and
     X68000), tools/md (dpcm.js, z80pcm.asm: the Mega Drive's), tools/trscmd.js (a TRS-80 /CMD),
     tools/gen (GEN's model: qgru.py, fgru.py), tools/tiny, tools/byref-bench, tools/znc-compare,
-    tools/graphics (gen.js, parts.js: the BASIC Graphics classes, a file a platform)
+    tools/graphics (gen.js, parts.js: the BASIC Graphics classes, a file a platform),
+    tools/zealos (zosbuild.js, zos2sj.js: Zeal 8-bit OS built from its z88dk source with sjasmplus)
 42. sjasmplus/ - the assembler; build/ - build.bat, the dsk and rom outputs; src/compare - bench,
     smallc (other compilers to compare against)
 
@@ -130,7 +138,7 @@ not at the end, so the numbers in a section are not all in a row.
     natural_flavour.md, requirements.md, requirements-user.md, memory-map.md, library-size.md,
     portable-ntc-basic.md, pi-bridge.md, potentjs-gaps.md, targets.md (every platform in one
     place), and a document a machine: m65.md, md.md, x68000.md, towns.md, neogeo.md, amiga.md,
-    ep128.md, c64reu.md
+    ep128.md, c64reu.md, zeal.md, zealos.md, cmm2.md
 45. todo.md (open work, by component), done.md (what is done), buglist.md (bugs, by component)
 46. components.md (this)
 47. ANALYSIS.LOG - each turn's work, the model's name and a UTC time in front

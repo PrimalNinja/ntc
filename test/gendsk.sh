@@ -11,7 +11,11 @@ cd "$(dirname "$0")"
 SJ=${SJASMPLUS:-sjasmplus}
 fail=0
 mkdir -p ../build/dsk
-for p in cpc cpcmin cpcfw cpcrom cpcminrom cpcfwrom cpm; do
+# DEPRECATED 20261208 - ROM library targets: cpcrom cpcminrom cpcfwrom are out of the list (their last
+# discs are in deprecated/build/dsk). The line as it was:
+# for p in cpc cpcmin cpcfw cpcrom cpcminrom cpcfwrom cpm; do
+for p in cpc cpcmin cpcfw cpm; do
+# END DEPRECATED 20261208 - ROM library targets
   w=t/dsk_$p; rm -rf $w; mkdir -p $w; cp ../build/$p/*.ASM $w/
   if [ $p == cpm ]; then x=COM; else x=BIN; fi
   # two programs writing a page file of the same name would overwrite each other's on the disc
@@ -44,8 +48,11 @@ for p in cpc cpcmin cpcfw cpcrom cpcminrom cpcfwrom cpm; do
       put $f $b
     done
     # Library: ROM programs: the ROM image on the disc too (for ROM tools / ROM boards)
-    case $p in cpcrom) r=NTCCPC;; cpcminrom) r=NTCMIN;; cpcfwrom) r=NTCFW;; *) r="";; esac
-    [ -n "$r" ] && [ "$k" == "" ] && put ../build/rom/$r.ROM $r.ROM
+    # DEPRECATED 20261208 - ROM library targets: the keyword ROM on the ...rom discs. As it was:
+#    case $p in cpcrom) r=NTCCPC;; cpcminrom) r=NTCMIN;; cpcfwrom) r=NTCFW;; *) r="";; esac
+#    [ -n "$r" ] && [ "$k" == "" ] && put ../build/rom/$r.ROM $r.ROM
+    r=""
+    # END DEPRECATED 20261208 - ROM library targets
     tot=0
     for dd in ../build/dsk/$p$k.dsk ../build/dsk/$p$k[2-9].dsk; do
       [ -f "$dd" ] || continue

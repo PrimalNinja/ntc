@@ -1,0 +1,16 @@
+
+peek:11
+busy:-10
+after:0
+pcm updates:-1
+pad:10
+stream none:10
+stream:0-1
+closed:0
+once:0-1
+once done:0
+missing:-2
+too big:-8
+3000:3000
+bad:0
+end

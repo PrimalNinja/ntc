@@ -48,6 +48,7 @@
 					<option value="cpc9990">Amstrad CPC + V9990 (AMSDAP or Powergraph, &amp;FF60)</option>
 					<option value="pcw16">Amstrad PCW16 (Rosanne: draft)</option>
 					<option value="baremetal">Bare Metal (nothing assumed: fill the platform in)</option>
+					<option value="cmm2">Colour Maximite 2 (ARM: a program for MMBasic's RUN - assemble with clang or arm-none-eabi, test/cmm2build.js)</option>
 					<option value="colecovision">ColecoVision (cartridge .COL: Option Turbo, no Print)</option>
 					<option value="c64reu">Commodore 64 + REU (6502: assemble with vasm, test/c64build.js)</option>
 					<option value="amiga">Commodore Amiga (68000: a boot disc .adf - assemble with vasm, test/amigabuild.js)</option>
@@ -71,6 +72,8 @@
 					<option value="ti83">TI-83 (draft)</option>
 					<option value="ti89">TI-89 (68000: skeleton - assemble with vasm)</option>
 					<option value="trs80">TRS-80 Model I (draft: a /CMD - tools/trscmd.js)</option>
+					<option value="zeal">Zeal 8-bit Computer (hardware: the ROM image - sjasmplus --raw=NAME.ROM)</option>
+					<option value="zealos">Zeal 8-bit OS (a program the OS loads - sjasmplus --raw=NAME.BIN)</option>
 					<option value="zxn">ZX Spectrum Next (hardware: a .NEX file)</option>
 					<option value="zxndotl">ZX Spectrum Next dot command, Large Model (32K at #8000 + banks: .DOT)</option>
 					<option value="zxndot">ZX Spectrum Next dot command, Small Model (8K at #2000: .DOT)</option>
@@ -88,7 +91,9 @@
 					<option value="used">used keywords</option>
 					<option value="all">all</option>
 					<option value="none">none</option>
+					<!-- DEPRECATED 20261208 - ROM library targets: the "in ROM (CPC)" choice. As it was:
 					<option value="rom" title="CPC platforms: the keywords stay in the platform's ROM (build/rom/NTCCPC.ROM, NTCMIN.ROM, NTCFW.ROM); the program has a jump block, patched at its start">in ROM (CPC)</option>
+					END DEPRECATED 20261208 - ROM library targets -->
 				</select>
 			</label>
 			<label title="CPC platforms: sjasmplus writes NAME.BIN with an AMSDOS header (RUN&quot;NAME); cpm: NAME.CYB, a CyborgOS program - the project's name"><input type="checkbox" id="ge-amsdos" checked> AMSDOS .BIN / .CYB</label>

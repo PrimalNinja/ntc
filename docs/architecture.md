@@ -127,6 +127,8 @@ another use (a second screen, a load area).
 
 ### 3.2 CPC, `Option Library ROM`
 
+**Deprecated 20261208.** The ROM library targets (cpcrom, cpcminrom, cpcfwrom - `Option Library ROM`, Library: in ROM, `--library=rom`) are retired: the compiler refuses the option, `test/genrom.js` is switched off, and nothing builds or tests them. The code is still in place, commented out or unreached, under the marker `DEPRECATED 20261208 - ROM library targets`. The last NTCCPC.ROM, NTCMIN.ROM and NTCFW.ROM (with .ASM and .sym) and the last builds for the three targets are in `deprecated/` (its README.md says how to bring them back). What follows describes it as it was.
+
 ```
 #0040 +--------------------------------------------+
       | the program, its jump block, the start     |
@@ -166,6 +168,8 @@ upward from `#9400`; when the firmware is retired they can grow up into its RAM.
 | `zxndot` | `#2000` (a dot command's 8K) | its own, in the 8K | `#4000` | the Small Model: BASIC's screen through the ROM; see NTC.md "Dot commands on the ZX Spectrum Next" |
 | `zxndotl` | `#2000` the entry, `#8000` the program | in the program | `#FF80` | the Large Model: 32K and the Memory class's banks from NextZXOS's allocator |
 | `ep128` | `#0100` (an EXOS program file) | its own, from `#C000` down | the platform's Reserved ranges (`#BCF0` on, `#C000`-`#FFFF`) | the Enterprise 128, taken from EXOS: `ep128.md` |
+| `zeal` | `#0100` (the ROM image: 256 bytes of start code before it) | its own, from the top of memory down | the platform's Reserved range (`#FE00`-`#FFFF`, the stack) | the Zeal 8-bit Computer, the program as its ROM: `zeal.md` |
+| `zealos` | `#8000` (the OS loads the file at `#4000`: 32 bytes of start code move the program up) | its own, from the top of memory down | the platform's Reserved range (`#FE00`-`#FFFF`, the stack); `#4000`-`#7FFF` is the window | a Zeal 8-bit OS program: `zealos.md` |
 | `pcw16`, `ti83`, `trs80`, `system80` | - | - | - | drafts: `targets.md` |
 
 The platforms that are not a Z80 (`md`, `x68000`, `neogeo`, `neocd`, `amiga`, `ti89`, `m65`,
@@ -387,6 +391,8 @@ zxn: `ntc_plat_exit` is a soft reset (NextReg 2) - back to NextZXOS: a NEX file 
 
 ## 6. The keyword ROMs (`Option Library ROM`)
 
+**Deprecated 20261208.** The ROM library targets (cpcrom, cpcminrom, cpcfwrom - `Option Library ROM`, Library: in ROM, `--library=rom`) are retired: the compiler refuses the option, `test/genrom.js` is switched off, and nothing builds or tests them. The code is still in place, commented out or unreached, under the marker `DEPRECATED 20261208 - ROM library targets`. The last NTCCPC.ROM, NTCMIN.ROM and NTCFW.ROM (with .ASM and .sym) and the last builds for the three targets are in `deprecated/` (its README.md says how to bring them back). What follows describes it as it was.
+
 ### 6.1 What a ROM holds
 
 Each CPC platform has its own ROM set: `NTCCPC.ROM` (cpc), `NTCMIN.ROM` (cpcmin), `NTCFW.ROM`
@@ -561,6 +567,7 @@ thread, and where the variables are.
 | 45GS02 | `m65` | `ntc_lib_m65.asm` | SP (16 bit on the 45GS02) | off | vasm6502 |
 | 6502 | `c64reu` | `ntc_lib_m65.asm`, the C64's parts inside `ifd NTC_C64` | SP, through three 64 byte windows in page 1 onto a thread kept in the REU | on: the frame interrupt marks a window it wrote on and the piece is fetched again | vasm6502 |
 | 80386 | `towns` | `ntc_lib_x86.asm` (nasm; every section of the 68000 library, the same names) | ESP in ring 3; a thread is a list of 32 bit words | interrupts and exceptions go to ring 0's own stack | nasm |
+| ARM (Cortex-M7) | `cmm2` | `ntc_lib_arm.asm` (GNU assembler, Thumb-2; every section of the 80386 library, the same names) | r10, not SP (a Cortex-M's interrupt pushes on the stack in use); a thread is a list of 32 bit words | the firmware's interrupts use the real stack, which the thread is not on | clang / ld.lld, or the Arm GNU Toolchain |
 
 The compiler has two paths. The Z80 path is sections 1 to 10. The 68000 path (32 bit thread
 words, the variables in a RAM block the platform names with `;@ramorg` / `;@ramend`, a 16 bit
@@ -579,6 +586,7 @@ stubs, variables and strings out of the program).
 | `m65` | a PRG at `$2001` | the MEGA65's RAM | `m65.md` |
 | `c64reu` | a PRG at `$0801`; the thread in the REU (its first 32K the kernel's, then lots of 96K) | the C64's own memory up to `$CFFF` | `c64reu.md` |
 | `towns` | a 2HD floppy image that boots itself into 32 bit protected mode, no Towns OS | `$1000`-`$FFFF` (60K); files past the program from `$100000` | `towns.md` |
+| `cmm2` | a `.app` MMBasic's RUN loads: a header, the image linked for `$D1800000`, its relocations | 64K after the code (a 16 bit address is the distance from `ntc_ram`, kept in r9); the rest of the program's memory through `Memory` | `cmm2.md` |
 
 What none of these have: the keyword ROMs (section 6), overlay classes and pages (5.3, 5.4) - the
 C64's lots are its own answer to a program bigger than memory - and in-place ByRef parameters
