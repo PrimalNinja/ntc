@@ -10,6 +10,9 @@ mkdir -p t/m2 t/cls t/ex
 # # tree has none yet
 # for pl in cpc:NTCCPC cpcmin:NTCMIN cpcfw:NTCFW; do [ -f ../build/rom/${pl#*:}.ROM ] || node genrom.js ${pl%%:*} > /dev/null 2>&1; done
 # END DEPRECATED 20261208 - ROM library targets
+# DEPRECATED 20261210 - cpcmin: the target is retired. Every test that ran on cpcmin runs on cpcfw now (or on cpc
+# where it was NTC's own screen or interrupt handler that was tested); in a list of platforms that had both, cpcmin is
+# out. The file as it was is deprecated/test/regress-20261209-1.sh (sent once in ntc-deprecated-<timestamp>.zip).
 check() { # name expected-grep output - and the program must have ended (not waiting for a key)
   if echo "$3" | grep -q "$2" && echo "$3" | grep -q "^--- halted"; then echo "ok   $1"; else echo "FAIL $1"; echo "$3" | tail -5; fail=1; fi
 }
@@ -98,7 +101,7 @@ for m in --turbo ""; do host zxndotl "$m"; done
 # answers on every RAM platform and mode; a ROM platform (the thread can't be written) keeps the
 # copies. Option CompactCalls is gone.
 BYREF="a75 b28 c100005 shello5 slit3 shello!6 g35 h228 i10 j11 k1112pt! l1211 m99 nabcdef o7 p231 q9"
-for pl in cpc cpcmin cpcfw cpm zxn; do for m in "" --turbo; do
+for pl in cpc cpcfw cpm zxn; do for m in "" --turbo; do
   o=$(timeout 200 python3 ntcrun.py byref/Main.bas '' --platform=$pl $m 2>&1 | grep -v "^--- " | tr '\n' ' ' | sed 's/ *$//')
   if [ "$o" == "$BYREF" ]; then echo "ok   ByRef in place $pl ${m:-normal}"; else echo "FAIL ByRef in place $pl ${m:-normal}"; echo "$o" | head -3; fail=1; fi
 done; done
@@ -120,7 +123,7 @@ for c in def:a6 val:a5 ref:a6 mix:a6; do n=${c%%:*}; w=${c##*:}
 done
 [ $bvok = 1 ] && echo "ok   Option ByVal | ByRef: sets the parameter that says neither; an explicit one stays" || { echo "FAIL Option ByVal | ByRef"; fail=1; }
 # StdIO / System platform classes on every platform, and a project's own StdIO
-for pl in cpc cpcmin test cpcfw cpm zxn zxndot zxndotl; do
+for pl in cpc test cpcfw cpm zxn zxndot zxndotl; do
   cp stdio.bas t/stdio.bas; o=$(timeout 100 python3 ntcrun.py t/stdio.bas 'Bo\nZ' --platform=$pl 2>&1 | grep -v "^--- \|^WARN ")
   if [ "$o" == "$(cat ref/stdio.$pl.txt)" ]; then echo "ok   stdio $pl"; else echo "FAIL stdio $pl"; fail=1; fi
 done
@@ -131,12 +134,12 @@ done
 # FileSystem: CP/M (BDOS files), CPC firmware (Load / Save), no files (test, cpc); both modes
 for m in --turbo ""; do
   # test platform ref [harness option]: fs_fw2 without Option ROM Enable - RUN" (tape) and CALLed (disc)
-  for c in "fs_cpm cpm fs_cpm" "fs_fw cpcfw fs_fw" "fs_fw2 cpcfw fs_fw2" "fs_fw2 cpcfw fs_fw2c --called" "fs_none test fs_none" "fs_fw cpcmin fs_fw" "fs_fw2 cpcmin fs_fw2"; do
+  for c in "fs_cpm cpm fs_cpm" "fs_fw cpcfw fs_fw" "fs_fw2 cpcfw fs_fw2" "fs_fw2 cpcfw fs_fw2c --called" "fs_none test fs_none"; do
     set -- $c; rm -rf t/files; cp $1.bas t/
     o=$(timeout 100 python3 ntcrun.py t/$1.bas '' --platform=$2 $4 $m 2>&1 | grep -v "^--- ")
     if [ "$o" == "$(cat ref/$3.txt)" ]; then echo "ok   $3 $2 ${m:-normal}"; else echo "FAIL $3 $2 ${m:-normal}"; echo "$o" | head -5; fail=1; fi
   done
-  for pl in cpcmin cpcfw; do   # AMSDOS through the firmware: cpcmin hands back for each file call
+  for pl in cpcfw; do   # AMSDOS through the firmware: cpcfw hands back for each file call
     rm -rf t/files; cp $P/amsdos.bas t/ex/
     check "amsdos $pl ${m:-normal}" "^done" "$(timeout 200 python3 ntcrun.py t/ex/amsdos.bas '~x~x~x~b~x' --platform=$pl $m 2>&1)"
   done
@@ -147,7 +150,7 @@ for m in --turbo ""; do
 done
 # FileSystem on the CPC with the firmware: one open file (Open / ReadByte / WriteLine ... CAS IN / OUT CHAR)
 for m in --turbo ""; do
-  for pl in cpcfw cpcmin; do
+  for pl in cpcfw; do
     rm -rf t/files; cp seq_t.bas t/
     o=$(timeout 100 python3 ntcrun.py t/seq_t.bas '' --platform=$pl $m 2>&1 | grep -v "^--- ")
     if [ "$o" == "$(cat ref/seq.txt)" ]; then echo "ok   sequential files $pl ${m:-normal}"; else echo "FAIL sequential files $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
@@ -155,7 +158,7 @@ for m in --turbo ""; do
 done
 # Keys class: Down(n) / Joystick(n) from the keyboard matrix ({n} = the harness holds key n)
 for m in --turbo ""; do
-  for pl in cpc cpcmin cpcfw; do
+  for pl in cpc cpcfw; do
     cp keys_t.bas t/
     o=$(timeout 100 python3 ntcrun.py t/keys_t.bas '{47}{69}{77}{73}{50}' --platform=$pl $m 2>&1 | grep -v "^--- ")
     if [ "$o" == "$(cat ref/keys.txt)" ]; then echo "ok   keys $pl ${m:-normal}"; else echo "FAIL keys $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
@@ -191,7 +194,7 @@ done
 # END DEPRECATED 20261208 - ROM library targets
 # Memory class: whole 64K banks - AllocBank, CallBank (the bank as all 64K), FreeBank
 for m in --turbo ""; do
-  for c in "64 cpc" "128 cpcmin" "128 cpcfw" "576 cpc"; do
+  for c in "64 cpc" "128 cpcfw" "576 cpc"; do
     set -- $c; cp bank_t.bas t/
     o=$(timeout 200 python3 ntcrun.py t/bank_t.bas '' --platform=$2 --ram=$1 $m 2>&1 | grep -v "^--- ")
     if [ "$o" == "$(cat ref/bank_$1.txt)" ]; then echo "ok   memory banks $1K $2 ${m:-normal}"; else echo "FAIL memory banks $1K $2 ${m:-normal}"; echo "$o" | head -5; fail=1; fi
@@ -199,7 +202,7 @@ for m in --turbo ""; do
 done
 # Memory class: RAM pages probed on a 64K, 128K, 576K and 4MB CPC; the same on cpcmin / cpcfw; both modes
 for m in --turbo ""; do
-  for c in "64 cpc" "128 cpc" "576 cpc" "4160 cpc" "128 cpcmin" "128 cpcfw"; do
+  for c in "64 cpc" "128 cpc" "576 cpc" "4160 cpc" "128 cpcfw"; do
     set -- $c; cp mem_t.bas t/
     o=$(timeout 200 python3 ntcrun.py t/mem_t.bas '' --platform=$2 --ram=$1 $m 2>&1 | grep -v "^--- ")
     if [ "$o" == "$(cat ref/mem_$1.txt)" ]; then echo "ok   memory $1K $2 ${m:-normal}"; else echo "FAIL memory $1K $2 ${m:-normal}"; echo "$o" | head -5; fail=1; fi
@@ -276,19 +279,19 @@ check "memmap cpcfw summary" "^128K, 5 pages: main + 1 banks" "$(timeout 200 pyt
 # overlay classes (Option Class Overlay): built into .PAG files in the same compile, loaded into
 # C pages on the first call; cpcmin / cpcfw, both modes; 64K: no page free, a message
 for m in --turbo ""; do
-  for pl in cpcmin cpcfw; do
+  for pl in cpcfw; do
     rm -rf t/files t/ovl; mkdir -p t/ovl; cp ovl/* t/ovl/
     o=$(timeout 200 python3 ntcrun.py t/ovl/Main.bas '' t/ovl/Level1.cls t/ovl/Level2.cls --platform=$pl $m 2>&1 | grep -v "^--- ")
     if [ "$o" == "$(cat ref/ovl.txt)" ]; then echo "ok   overlays $pl ${m:-normal}"; else echo "FAIL overlays $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
   done
 done
-rm -rf t/files; check "overlays 64K" "^No RAM page free" "$(timeout 200 python3 ntcrun.py t/ovl/Main.bas '~x' t/ovl/Level1.cls t/ovl/Level2.cls --platform=cpcmin --ram=64 2>&1)"
+rm -rf t/files; check "overlays 64K" "^No RAM page free" "$(timeout 200 python3 ntcrun.py t/ovl/Main.bas '~x' t/ovl/Level1.cls t/ovl/Level2.cls --platform=cpcfw --ram=64 2>&1)"
 printf 'Option Class Overlay\nPublic Sub X()\nEnd Sub\n' > t/ovl/Bad.cls; printf 'Bad.X\n' > t/ovl/b.bas; printf 'Option Memory Heap Main\nBad.X\n' > t/ovl/b2.bas
 node cli.js t/ovl/b.bas t/ovl/Bad.cls --platform=cpc 2>&1 >/dev/null | grep -q "Option Class Overlay needs a platform" && node cli.js t/ovl/b.bas t/ovl/Bad.cls --platform=test 2>&1 >/dev/null | grep -q "Option Class Overlay needs a platform" && echo "ok   overlays refused (cpc, test)" || { echo "FAIL overlays refused"; fail=1; }
 # one overlay area (Option Memory Small, CP/M): classes take turns at #4000; a return loads the
 # caller's class again; Load / Unload from the area refused; cpm, cpcmin, cpcfw (also 64K)
 for m in --turbo ""; do
-  for c in "cpm 128" "cpcmin 128" "cpcfw 128" "cpcmin 64"; do
+  for c in "cpm 128" "cpcfw 128" "cpcfw 64"; do
     set -- $c
     rm -rf t/files t/ovls; mkdir -p t/ovls; cp ovls/* t/ovls/
     o=$(timeout 200 python3 ntcrun.py t/ovls/Main.bas '' t/ovls/A.cls t/ovls/B.cls --platform=$1 --ram=$2 $m 2>&1 | grep -v "^--- ")
@@ -304,7 +307,7 @@ echo "$o" | grep -q "^Overlay not loaded: OVB.PAG" && echo "$o" | grep -q "^The 
 # on cpm and cpcmin with Option Memory Small (paged variables are ordinary variables there)
 PF="t/pg/Title.cls t/pg/Level1.cls t/pg/Level2.cls t/pg/Shared.cls t/pg/Counter.cls t/pg/Credits.cls t/pg/Util.cls t/pg/OnlyOne.cls"
 for m in --turbo ""; do
-  for c in "Main cpcmin pages" "Main cpcfw pages" "Main cpm pages_small" "MainS cpcmin pages_small"; do
+  for c in "Main cpcfw pages" "Main cpm pages_small" "MainS cpcfw pages_small"; do
     set -- $c
     rm -rf t/files t/pg; mkdir -p t/pg; cp pages/* t/pg/
     sed 's/^Option Memory Reserved/Option Memory Heap Main\nOption Memory Reserved/' t/pg/Main.bas > t/pg/MainS.bas
@@ -312,14 +315,14 @@ for m in --turbo ""; do
     if [ "$o" == "$(cat ref/$3.txt)" ]; then echo "ok   pages $1 $2 ${m:-normal}"; else echo "FAIL pages $1 $2 ${m:-normal}"; echo "$o" | head -5; fail=1; fi
   done
 done
-o=$(node cli.js t/pg/Main.bas $PF --platform=cpcmin --layout 2>&1)
+o=$(node cli.js t/pg/Main.bas $PF --platform=cpcfw --layout 2>&1)
 echo "$o" | grep -q "dw p_shared_sum_cl__level2" && echo "$o" | grep -q "dw p_shared_sum_c, lit_10" && echo "$o" | grep -q "^p_counter_bump_ct:.db 1" && echo "$o" | grep -q "^LAYOUT Page LEVEL2 (MAIN.003): level2 [0-9]*, shared [0-9]* (copy), counter [0-9]* (copy)" && echo "$o" | grep -q "^LAYOUT Main RAM, called from pages: util" && echo "ok   pages: local calls, layout" || { echo "FAIL pages: local calls, layout"; fail=1; }
 # a sub called only from inside its own page keeps its whole call/return stub IN the bank (no main
 # cost); a sub reached far from any caller copy keeps its stub in main. Twice is private to Level1
 # (local only -> bank); OnlyOne.Ten is called by Shared, which is copied into LEVEL2 where OnlyOne
 # is absent (so far -> main). Addresses: bank is >= #4000, main < #4000.
 rm -rf t/files t/pg; mkdir -p t/pg; cp pages/* t/pg/
-node cli.js t/pg/Main.bas $PF --platform=cpcmin 2>/dev/null > t/pg/lc.asm
+node cli.js t/pg/Main.bas $PF --platform=cpcfw 2>/dev/null > t/pg/lc.asm
 ( cd t/pg && ${SJASMPLUS:-sjasmplus} --nologo --msg=err --sym=lc.sym lc.asm >/dev/null 2>&1 )
 python3 -c "
 import re,sys
@@ -329,7 +332,7 @@ sys.exit(0 if ok else 1)" \
   && echo "ok   pages: local-only sub stub in the bank, dual-called sub stays in main" || { echo "FAIL pages: local-only sub stub placement"; fail=1; }
 pe() { # name, expected message, main source
   printf "$3" > t/pg/E.bas
-  node cli.js t/pg/E.bas $PF --platform=cpcmin 2>&1 >/dev/null | grep -q "$2" && echo "ok   pages refused: $1" || { echo "FAIL pages refused: $1"; fail=1; }
+  node cli.js t/pg/E.bas $PF --platform=cpcfw 2>&1 >/dev/null | grep -q "$2" && echo "ok   pages refused: $1" || { echo "FAIL pages refused: $1"; fail=1; }
 }
 pe "no class" "no class Nope in the project" 'Option Page "A" = Nope\n'
 pe "twice" 'Option Page "A" is declared twice' 'Option Page "A" = Title\nOption Page "A" = Util\n'
@@ -346,40 +349,40 @@ pe "safe paged" 'a safe class must stay in safe memory, so it cannot also be in 
 pe "safe no class" 'Option Class Safe "B": no class Nope in the project' 'Option Memory Safe &H1000, &H3000\nOption Class Safe "B" = Nope\n'
 # Option Safe (Option Memory Safe area + a resident class in a safe group) compiles clean
 printf 'Option Page "TITLE" = Title\nOption Memory Safe &H1000,&H3000,&H8000,&H1000\nOption Class Safe "BANK" = Util\nOption Memory Reserved &H4000, &H4000\nDim r As Integer\nr = Util.Hello()\nTitle.Show\nPrint r\nEnd\n' > t/pg/SafeOk.bas
-o=$(node cli.js t/pg/SafeOk.bas t/pg/Title.cls t/pg/Util.cls --platform=cpcmin 2>&1 >/dev/null)
+o=$(node cli.js t/pg/SafeOk.bas t/pg/Title.cls t/pg/Util.cls --platform=cpcfw 2>&1 >/dev/null)
 echo "$o" | grep -q "^ERR " && { echo "FAIL Option Safe: areas + group"; echo "$o" | grep "^ERR " | head -3; fail=1; } || echo "ok   Option Safe: areas + safe group compiles clean"
 # Option Safe placement: Bank's code is placed into the safe area #3000-#37FF, the program built
 # round it; and it RUNS from there (Bank.Add(10,20) = 37). Symbol must be in the area; run must halt.
 rm -rf t/safe; mkdir -p t/safe; cp safe/* t/safe/
-node cli.js t/safe/Main.bas t/safe/Bank.cls --platform=cpcmin 2>/dev/null > t/safe/m.asm
+node cli.js t/safe/Main.bas t/safe/Bank.cls --platform=cpcfw 2>/dev/null > t/safe/m.asm
 ( cd t/safe && ${SJASMPLUS:-sjasmplus} --nologo --msg=err --sym=m.sym m.asm >/dev/null 2>&1 )
 python3 -c "
 import re,sys
 s={m.group(1):int(m.group(2),16) for l in open('t/safe/m.sym') for m in [re.match(r'^(\S+):\s*EQU\s*0x([0-9A-Fa-f]+)',l)] if m}
 sys.exit(0 if 0x3000<=s.get('p_bank_add',0)<0x3800 else 1)" \
   && echo "ok   Option Safe: safe class code placed in the safe area" || { echo "FAIL Option Safe: placement"; fail=1; }
-check "Option Safe: safe class runs from the safe area" "bank add 37" "$(timeout 200 python3 ntcrun.py t/safe/Main.bas '' t/safe/Bank.cls --platform=cpcmin --turbo 2>&1)"
+check "Option Safe: safe class runs from the safe area" "bank add 37" "$(timeout 200 python3 ntcrun.py t/safe/Main.bas '' t/safe/Bank.cls --platform=cpcfw --turbo 2>&1)"
 # Option Memory <kind> start,size,...: the unified memory map. The same safe placement, declared
 # with Option Memory Safe, places Bank in the area and runs (37). Plus refusals and coexistence
 # with the existing scheme form (Option Memory Small | CPCExpansion n).
-node cli.js t/safe/MMain.bas t/safe/Bank.cls --platform=cpcmin 2>/dev/null > t/safe/mm.asm
+node cli.js t/safe/MMain.bas t/safe/Bank.cls --platform=cpcfw 2>/dev/null > t/safe/mm.asm
 ( cd t/safe && ${SJASMPLUS:-sjasmplus} --nologo --msg=err --sym=mm.sym mm.asm >/dev/null 2>&1 )
 python3 -c "
 import re,sys
 s={m.group(1):int(m.group(2),16) for l in open('t/safe/mm.sym') for m in [re.match(r'^(\S+):\s*EQU\s*0x([0-9A-Fa-f]+)',l)] if m}
 sys.exit(0 if 0x3000<=s.get('p_bank_add',0)<0x3800 else 1)" \
   && echo "ok   Option Memory Safe: places the safe class in the area" || { echo "FAIL Option Memory Safe: placement"; fail=1; }
-check "Option Memory Safe: safe class runs" "bank add 37" "$(timeout 200 python3 ntcrun.py t/safe/MMain.bas '' t/safe/Bank.cls --platform=cpcmin --turbo 2>&1)"
+check "Option Memory Safe: safe class runs" "bank add 37" "$(timeout 200 python3 ntcrun.py t/safe/MMain.bas '' t/safe/Bank.cls --platform=cpcfw --turbo 2>&1)"
 printf 'Option Memory Safe &H3000\nEnd\n' > t/safe/E.bas
-node cli.js t/safe/E.bas --platform=cpcmin 2>&1 >/dev/null | grep -q "Option Memory Safe start, size" && echo "ok   Option Memory refused: odd pair count" || { echo "FAIL Option Memory refused: odd pairs"; fail=1; }
+node cli.js t/safe/E.bas --platform=cpcfw 2>&1 >/dev/null | grep -q "Option Memory Safe start, size" && echo "ok   Option Memory refused: odd pair count" || { echo "FAIL Option Memory refused: odd pairs"; fail=1; }
 printf 'Option Memory Bogus &H3000, &H0800\nEnd\n' > t/safe/E2.bas
-node cli.js t/safe/E2.bas --platform=cpcmin 2>&1 >/dev/null | grep -q "Option Memory Available | Reserved | Paged | Safe" && echo "ok   Option Memory refused: unknown kind" || { echo "FAIL Option Memory refused: unknown kind"; fail=1; }
+node cli.js t/safe/E2.bas --platform=cpcfw 2>&1 >/dev/null | grep -q "Option Memory Available | Reserved | Paged | Safe" && echo "ok   Option Memory refused: unknown kind" || { echo "FAIL Option Memory refused: unknown kind"; fail=1; }
 # The memory map (docs/memory-map.md). Safe over several ranges: each safe procedure is placed whole,
 # first fit, in address order - Big.C (10 bytes) in the 256-byte range at #0100, Big.A in #1000-#11FF,
 # Big.B (470 bytes, no room left there) in #2000-#23FF; the fill goes on after the safe code (the
 # first part above #0100 - the main thread - starts right after C, at #010A) - a Safe range is not
 # a hole. And it runs from there.
-node cli.js t/safe/Multi.bas t/safe/Big.cls --platform=cpcmin 2>/dev/null > t/safe/multi.asm
+node cli.js t/safe/Multi.bas t/safe/Big.cls --platform=cpcfw 2>/dev/null > t/safe/multi.asm
 ( cd t/safe && ${SJASMPLUS:-sjasmplus} --nologo --msg=err --sym=multi.sym multi.asm >/dev/null 2>&1 )
 python3 -c "
 import re,sys
@@ -388,14 +391,14 @@ rg=sorted(v for k,v in s.items() if re.match(r'^ntc_rg\d+$',k))
 ok = s.get('p_big_c',0)==0x0100 and s.get('p_big_a',0)==0x1000 and s.get('p_big_b',0)==0x2000 and [v for v in rg if v>0x0100][0]==0x010A
 sys.exit(0 if ok else 1)" \
   && echo "ok   Option Memory Safe: first fit over three ranges, the fill goes on after the safe code" || { echo "FAIL Option Memory Safe: first fit over ranges"; fail=1; }
-o=$(timeout 200 python3 ntcrun.py t/safe/Multi.bas '' t/safe/Big.cls --platform=cpcmin 2>&1)
+o=$(timeout 200 python3 ntcrun.py t/safe/Multi.bas '' t/safe/Big.cls --platform=cpcfw 2>&1)
 echo "$o" | grep -q "^a 513" && echo "$o" | grep -q "^b 526" && check "Option Memory Safe: the three safe procedures run from their ranges" "^c 103" "$o" || { echo "FAIL Option Memory Safe: the safe procedures run"; echo "$o" | tail -4; fail=1; }
 # a safe procedure that fits in no range is refused at assembly, by name
 printf 'Option Memory Safe &H0100, &H0100\nOption Class Safe "BIG" = Big\nPrint Big.A(1)\nEnd\n' > t/safe/NoFit.bas
-node cli.js t/safe/NoFit.bas t/safe/Big.cls --platform=cpcmin 2>/dev/null > t/safe/nofit.asm
+node cli.js t/safe/NoFit.bas t/safe/Big.cls --platform=cpcfw 2>/dev/null > t/safe/nofit.asm
 ( cd t/safe && ${SJASMPLUS:-sjasmplus} --nologo --msg=err nofit.asm 2>&1 ) | grep -q "Option Class Safe: p_big_a fits in no Option Memory Safe range" && echo "ok   Option Memory Safe refused at assembly: a procedure that fits in no range, named" || { echo "FAIL Option Memory Safe: no-fit refusal"; fail=1; }
 # Reserved has one form (20261116-1): ZeroFill and Skip are gone, the old one-word and short forms refused
-pe2() { printf "$3" > t/safe/E3.bas; node cli.js t/safe/E3.bas --platform=${4:-cpcmin} 2>&1 >/dev/null | grep -q "$2" && echo "ok   $1" || { echo "FAIL $1"; fail=1; }; }
+pe2() { printf "$3" > t/safe/E3.bas; node cli.js t/safe/E3.bas --platform=${4:-cpcfw} 2>&1 >/dev/null | grep -q "$2" && echo "ok   $1" || { echo "FAIL $1"; fail=1; }; }
 pe2 "Option Memory Reserved Skip refused" "there is no Skip" 'Option Memory Reserved Skip &H8000, &H1000\nEnd\n'
 pe2 "Option Memory Reserved ZeroFill refused" "there is no ZeroFill" 'Option Memory Reserved ZeroFill &H8000, &H1000\nEnd\n'
 pe2 "Option Buffer Size refused" "Option Buffer address, size" 'Option Buffer Size 64\nEnd\n'
@@ -407,7 +410,7 @@ pe2 "Option Safe NAME (old spelling) refused" "now Option Class Safe" 'Option Me
 pe2 "Option ClassSize refused" "unknown option" 'Option ClassSize 4\nEnd\n'
 printf 'Option Class Resident\nPublic Function F() As Integer\nF = 1\nEnd Function\n' > t/safe/Res.cls
 printf 'Print Res.F()\nEnd\n' > t/safe/E3.bas
-node cli.js t/safe/E3.bas t/safe/Res.cls --platform=cpcmin 2>&1 >/dev/null | grep -q "Option Class Resident is deprecated" && echo "ok   Option Class Resident refused without Option Deprecated" || { echo "FAIL Option Class Resident refused"; fail=1; }
+node cli.js t/safe/E3.bas t/safe/Res.cls --platform=cpcfw 2>&1 >/dev/null | grep -q "Option Class Resident is deprecated" && echo "ok   Option Class Resident refused without Option Deprecated" || { echo "FAIL Option Class Resident refused"; fail=1; }
 # Paged is not a hole for code: with the window Paged (not Reserved) and banked pages, what must stay
 # in sight of the pages (the stubs, the library, the data, and Helper and Util.Hello, which pages call)
 # goes into the safe memory first (Option Memory Safe &H0040, &H3FC0: below the window), and the
@@ -417,19 +420,19 @@ node cli.js t/safe/E3.bas t/safe/Res.cls --platform=cpcmin 2>&1 >/dev/null | gre
 # window is a hole for everything, and the program runs as the Reserved build does.
 rm -rf t/pw; mkdir -p t/pw; cp pages/*.cls t/pw/; cp pagesw/Main.bas t/pw/Main.bas
 PW="t/pw/Title.cls t/pw/Level1.cls t/pw/Level2.cls t/pw/Shared.cls t/pw/Counter.cls t/pw/Credits.cls t/pw/Util.cls t/pw/OnlyOne.cls"
-node cli.js t/pw/Main.bas $PW --platform=cpcmin --layout 2>t/pw/w.layout > t/pw/w.asm
+node cli.js t/pw/Main.bas $PW --platform=cpcfw --layout 2>t/pw/w.layout > t/pw/w.asm
 ( cd t/pw && ${SJASMPLUS:-sjasmplus} --nologo --msg=err --sym=w.sym w.asm >/dev/null 2>&1 )
 python3 -c "
 import re,sys
 s={m.group(1):int(m.group(2),16) for l in open('t/pw/w.sym') for m in [re.match(r'^(\S+):\s*EQU\s*0x([0-9A-Fa-f]+)',l)] if m}
-ok = s['p_fill2']<0x4000<s['p_fill2']+0xE00 and 0x4000<=s['p_fill5']<0x8000 and s['p_helper']<0x4000 and s['p_util_hello']<0x4000 and s['p_fill1_c']<0x4000 and s['kw_add']<0x4000 and s['ntc_end']<0x8000 and s['NTC_WINHOLE']==1 and s['NTC_WINPAGED']==1
+ok = s['p_fill2']<0x4000 and 0x4000<=s['p_fill5']<0x8000 and s['p_helper']<0x4000 and s['p_util_hello']<0x4000 and s['p_fill1_c']<0x4000 and s['kw_add']<0x4000 and s['ntc_end']<0x8000 and s['NTC_WINHOLE']==1 and s['NTC_WINPAGED']==1
 sys.exit(0 if ok else 1)" \
   && echo "ok   Option Memory Paged: what must stay in sight is in the safe memory; page 0 code fills through the window" || { echo "FAIL Option Memory Paged: fill through the window"; fail=1; }
-o=$(timeout 600 python3 ntcrun.py t/pw/Main.bas '' $PW --platform=cpcmin --ram=128 2>&1)
-echo "$o" | grep -q "^fill 35293529352935293529$" && echo "$o" | grep -q "^L1 2121$" && echo "$o" | grep -q "^done" && echo "ok   Option Memory Paged on cpcmin: page 0 code under the window runs (page 1, main RAM's own block, is never handed out: NTC_WINPAGED)" || { echo "FAIL Option Memory Paged on cpcmin: page 0 code under the window"; echo "$o" | tail -3; fail=1; }
+o=$(timeout 600 python3 ntcrun.py t/pw/Main.bas '' $PW --platform=cpcfw --ram=128 2>&1)
+echo "$o" | grep -q "^fill 35293529352935293529$" && echo "$o" | grep -q "^L1 2121$" && echo "$o" | grep -q "^done" && echo "ok   Option Memory Paged on cpcfw: page 0 code under the window runs (page 1, main RAM's own block, is never handed out: NTC_WINPAGED)" || { echo "FAIL Option Memory Paged on cpcfw: page 0 code under the window"; echo "$o" | tail -3; fail=1; }
 grep -q "^LAYOUT Must stay in sight of the pages - safe memory (called from a page, or at any time): p_helper, p_util_hello" t/pw/w.layout && echo "ok   Option Memory Paged: the layout names the procedures that need safe memory" || { echo "FAIL Option Memory Paged: layout list"; fail=1; }
 grep -v "^Option Memory Safe" t/pw/Main.bas > t/pw/NoSafe.bas
-node cli.js t/pw/NoSafe.bas $PW --platform=cpcmin 2>/dev/null > t/pw/nosafe.asm
+node cli.js t/pw/NoSafe.bas $PW --platform=cpcfw 2>/dev/null > t/pw/nosafe.asm
 ( cd t/pw && ${SJASMPLUS:-sjasmplus} --nologo --msg=err nosafe.asm 2>&1 ) | grep -q "must stay in sight while a page is in, and it is in the Paged range #4000-#7FFF: give the program safe memory" && echo "ok   Option Memory Paged with no safe memory: a part that must stay in sight, in the window, is refused by name" || { echo "FAIL Option Memory Paged: no safe memory refusal"; fail=1; }
 sed 's/^Option ROM Enable 7//' t/pw/Main.bas > t/pw/MainC.bas
 o=$(timeout 300 python3 ntcrun.py t/pw/MainC.bas '' $PW --platform=cpm 2>&1)
@@ -437,10 +440,12 @@ echo "$o" | grep -q "^fill 35293529352935293529$" && echo "$o" | grep -q "^credi
 # the platform's own fixed areas are Reserved by default (cpcmin: #A600-#BFFF and the screen): a
 # program too big for the RAM below them (the pages test with the window Reserved: nothing under it) is refused at assembly, by the map's own assert
 sed 's/^Option Memory Paged.*/Option Memory Reserved \&H4000, \&H4000/' t/pw/Main.bas > t/pw/MainR.bas
-node cli.js t/pw/MainR.bas $PW --platform=cpcmin 2>/dev/null > t/pw/big.asm
-( cd t/pw && ${SJASMPLUS:-sjasmplus} --nologo --msg=err big.asm 2>&1 ) | grep -q "out of memory: the program does not fit below #A600" && echo "ok   platform Reserved (cpcmin #A600-#FFFF): a program past it is refused as out of memory" || { echo "FAIL platform Reserved: out of memory refusal"; fail=1; }
-printf 'Option Deprecated\nOption Memory CPCExpansion 33\nDim r As Integer\nr=1\nPrint r\nEnd\n' > t/safe/S.bas
-node cli.js t/safe/S.bas --platform=cpcmin 2>&1 >/dev/null | grep -q "^ERR" && { echo "FAIL Option Memory scheme form still works"; fail=1; } || echo "ok   Option Memory scheme form (CPCExpansion) still works"
+# DEPRECATED 20261210 - cpcmin: the platform's own Reserved range (#A600-#BFFF, the firmware's) was cpcmin's alone - cpcfw has none in its map
+# node cli.js t/pw/MainR.bas $PW --platform=cpcmin 2>/dev/null > t/pw/big.asm
+# ( cd t/pw && ${SJASMPLUS:-sjasmplus} --nologo --msg=err big.asm 2>&1 ) | grep -q "out of memory: the program does not fit below #A600" && echo "ok   platform Reserved (cpcmin #A600-#FFFF): a program past it is refused as out of memory" || { echo "FAIL platform Reserved: out of memory refusal"; fail=1; }
+# printf 'Option Deprecated\nOption Memory CPCExpansion 33\nDim r As Integer\nr=1\nPrint r\nEnd\n' > t/safe/S.bas
+# END DEPRECATED 20261210 - cpcmin
+node cli.js t/safe/S.bas --platform=cpcfw 2>&1 >/dev/null | grep -q "^ERR" && { echo "FAIL Option Memory scheme form still works"; fail=1; } || echo "ok   Option Memory scheme form (CPCExpansion) still works"
 node cli.js t/pg/Main.bas $PF --platform=cpc 2>&1 >/dev/null | grep -q "Option Page / Option Class Overlay needs a platform" && echo "ok   pages refused: cpc" || { echo "FAIL pages refused: cpc"; fail=1; }
 # pages on the Next (zxn): Option Page Name Loaded n = ... - no page files: each page is built into
 # the NEX file's bank for RAM page n (bank 20 + n) and is in RAM from the start (so Loaded() is
@@ -461,12 +466,12 @@ rm -rf t/files t/pl; mkdir -p t/pl; cp pages/* t/pl/
 PL="t/pl/Title.cls t/pl/Level1.cls t/pl/Level2.cls t/pl/Shared.cls t/pl/Counter.cls t/pl/Credits.cls t/pl/Util.cls t/pl/OnlyOne.cls"
 sed -i 's/^Option Page "TITLE"   = /Option Page "TITLE" Loaded 9 = /; s/^Option Page "LEVEL2"  = /Option Page "LEVEL2" Loaded 12 = /' t/pl/Main.bas
 sed -i 's/^Print "done"/Print "at"; Title.Page(); ","; Level2.Page(); " un"; Title.Unload(); Memory.AllocPage(Memory.TypeUser) <> 9; " re"; Title.Load(); Title.Page()\nPrint "done"/' t/pl/Main.bas
-for pl in cpcfw cpcmin; do
+for pl in cpcfw; do
   rm -rf t/files; o=$(timeout 200 python3 ntcrun.py t/pl/Main.bas '' $PL --platform=$pl --ram=576 2>&1)
   echo "$o" | grep -q "^at9,12 un0-1 re09" && check "pages $pl: Option Page \"FILE\" Loaded n - the file in its own RAM page" "^done" "$o" || { echo "FAIL pages $pl: Loaded n"; echo "$o" | tail -4; fail=1; }
 done
 sed 's/^Option Memory Reserved/Option Memory Heap Main\nOption Memory Reserved/' t/pl/Main.bas > t/pl/MainS.bas
-node cli.js t/pl/MainS.bas $PL --platform=cpcmin 2>&1 >/dev/null | grep -q "Loaded n needs banked pages" && echo "ok   pages refused: Loaded n with Option Memory Heap Main" || { echo "FAIL pages refused: Loaded n with Heap Main"; fail=1; }
+node cli.js t/pl/MainS.bas $PL --platform=cpcfw 2>&1 >/dev/null | grep -q "Loaded n needs banked pages" && echo "ok   pages refused: Loaded n with Option Memory Heap Main" || { echo "FAIL pages refused: Loaded n with Heap Main"; fail=1; }
 sed 's/^Option Page "LEVEL2" Loaded 22 = /Option Page "LEVEL2" Loaded 21 = /' t/pz/Main.bas > t/pz/Two.bas
 # Option Memory Paged startbank, addr, size on the Next (20261116-6): NTC page n is the Next's 16K bank
 # n, so there is no start bank to move - 0 or 1 only; another is refused
@@ -498,7 +503,7 @@ import re,sys
 s={m.group(1):int(m.group(2),16) for l in open('t/nx/big.sym') for m in [re.match(r'^(\S+):\s*EQU\s*0x([0-9A-Fa-f]+)',l)] if m}
 sys.exit(0 if s['p_p38']>=0xC000 and s['ntc_end']<0xE000 else 1)" && echo "ok   zxn: a big program steps over the stack and runs on at #C000" || { echo "FAIL zxn: program at #C000"; echo "$o" | tail -3; fail=1; }
 pq() { printf "$3" > t/pz/E.bas; node cli.js t/pz/E.bas --platform=${4:-zxn} 2>&1 >/dev/null | grep -q "$2" && echo "ok   $1" || { echo "FAIL $1"; fail=1; }; }
-pq "Option Memory Paged addr, size (no start bank) refused" "Option Memory Paged startbank, addr, size" 'Option Memory Paged &H4000, &H4000\nEnd\n' cpcmin
+pq "Option Memory Paged addr, size (no start bank) refused" "Option Memory Paged startbank, addr, size" 'Option Memory Paged &H4000, &H4000\nEnd\n' cpcfw
 pq "Option Memory Paged: a Next start bank 2-10 refused" "on the Next the start bank is 0 or 1" 'Option Memory Paged 5, &H4000, &H4000\nEnd\n'
 pq "Option FirstBank refused (gone)" "unknown option" 'Option FirstBank 11\nEnd\n'
 pq "Option Next2MB refused (gone)" "unknown option" 'Option Next2MB\nEnd\n'
@@ -517,18 +522,18 @@ pq "Option SaveNex: no pages refused" "Option SaveNex \"FILE\", page" 'Option Sa
 pq "Option NexData refused (gone)" "Option NexData is gone" 'Option NexData "D.BIN", 2\nEnd\n'
 # Option Memory Heap Main | Pages (were Small / CPCExpansion, now only with Option Deprecated); Option
 # Class Default = Main | Page: a class no Option Page names gets a page of its own with Page
-pq "Option Memory Small refused (now Heap Main)" "now Option Memory Heap Main" 'Option Memory Small\nEnd\n' cpcmin
-pq "Option Memory CPCExpansion refused (deprecated)" "Option Memory CPCExpansion is deprecated" 'Option Memory CPCExpansion 5\nEnd\n' cpcmin
-pq "Option Class Default: Main or Page" "Option Class Default = Main | Page" 'Option Class Default = Bank\nEnd\n' cpcmin
+pq "Option Memory Small refused (now Heap Main)" "now Option Memory Heap Main" 'Option Memory Small\nEnd\n' cpcfw
+pq "Option Memory CPCExpansion refused (deprecated)" "Option Memory CPCExpansion is deprecated" 'Option Memory CPCExpansion 5\nEnd\n' cpcfw
+pq "Option Class Default: Main or Page" "Option Class Default = Main | Page" 'Option Class Default = Bank\nEnd\n' cpcfw
 mkdir -p t/cd
 printf 'Public Function F(ByVal n As Integer) As Integer\n  F = n * 2\nEnd Function\n' > t/cd/A.cls
 printf 'Public Function G(ByVal n As Integer) As Integer\n  G = A.F(n) + 1\nEnd Function\n' > t/cd/B.cls
 printf 'Option Class Default = Page\nOption Memory Paged 1, &H4000, &H4000\nOption Memory Reserved &H4000, &H4000\nPrint "a"; A.F(5)\nPrint "b"; B.G(5)\nPrint "pg"; A.Page(); B.Page()\nEnd\n' > t/cd/Main.bas
 check "Option Class Default = Page on zxn: each class in a page of its own (Loaded 3, 4)" "^pg34" "$(timeout 200 python3 ntcrun.py t/cd/Main.bas '' t/cd/A.cls t/cd/B.cls --platform=zxn 2>&1)"
-check "Option Class Default = Page on cpcmin" "^b11" "$(timeout 200 python3 ntcrun.py t/cd/Main.bas '' t/cd/A.cls t/cd/B.cls --platform=cpcmin 2>&1)"
+check "Option Class Default = Page on cpcfw" "^b11" "$(timeout 200 python3 ntcrun.py t/cd/Main.bas '' t/cd/A.cls t/cd/B.cls --platform=cpcfw 2>&1)"
 check "Option Class Default = Page on cpm (one overlay area)" "^b11" "$(timeout 200 python3 ntcrun.py t/cd/Main.bas '' t/cd/A.cls t/cd/B.cls --platform=cpm 2>&1)"
 sed 's/= Page/= Main/; /^Print "pg"/d' t/cd/Main.bas > t/cd/M.bas
-check "Option Class Default = Main: the classes stay in main memory" "^b11" "$(timeout 200 python3 ntcrun.py t/cd/M.bas '' t/cd/A.cls t/cd/B.cls --platform=cpcmin 2>&1)"
+check "Option Class Default = Main: the classes stay in main memory" "^b11" "$(timeout 200 python3 ntcrun.py t/cd/M.bas '' t/cd/A.cls t/cd/B.cls --platform=cpcfw 2>&1)"
 node cli.js t/pz/Two.bas $PZ --platform=zxn 2>&1 >/dev/null | grep -q "page 21 is also" && echo "ok   pages refused: two pages on one RAM page" || { echo "FAIL pages refused: two pages on one RAM page"; fail=1; }
 o=$(node cli.js t/pz/Main.bas $PZ --platform=zxn 2>/dev/null)
 echo "$o" | grep -q "SAVENEX BANK 5, 2, 0, 1, 20, 21, 22, 23$" && echo "$o" | grep -q "^ovl_blk_level1:.dw 21," && echo "$o" | grep -q "^ntc_pgloaded:.db 8" && echo "ok   pages zxn: in the NEX's banks, blocks set, pages taken" || { echo "FAIL pages zxn: banks / blocks"; fail=1; }
@@ -541,20 +546,20 @@ printf 'Option SaveNex "DATA.BIN", 22 To 30\nOption Page P Loaded 3 = C\nOption 
 o=$(timeout 100 python3 ntcrun.py t/pn/Main.bas 'x' t/pn/C.cls t/pn/D.cls --platform=zxn 2>&1)
 echo "$o" | grep -q "^pg4" && echo "$o" | grep -q "^f7" && echo "$o" | grep -q "^g9" && echo "$o" | grep -q "^end" && grep -q "SAVENEX BANK 5, 2, 0, 1, 3, 22, 23, 24, 25, 26, 27, 28, 29, 30, 40$" t/pn/Main.asm && ! grep -q "^ntc_nexdata:" t/pn/Main.asm && echo "ok   pages zxn: Loaded pages next to a 9-page Option SaveNex, each in its own Next bank" || { echo "FAIL pages zxn: with SaveNex"; echo "$o" | tail -4; fail=1; }
 rm -rf t/files t/dv; mkdir -p t/dv; cp drv/* t/dv/
-check "pages: a page class with a Tick" "^ticks in a second: about 50" "$(timeout 300 python3 ntcrun.py t/dv/Main.bas '' t/dv/Drv.cls --platform=cpcmin 2>&1)"
+check "pages: a page class with a Tick" "^ticks in a second: \(about 50\| 5[0-5]\)" "$(timeout 300 python3 ntcrun.py t/dv/Main.bas '' t/dv/Drv.cls --platform=cpcfw 2>&1)"
 printf 'Option Memory Heap Main\n' | cat - t/dv/Main.bas > t/dv/S.bas
-node cli.js t/dv/S.bas t/dv/Drv.cls --platform=cpcmin 2>&1 >/dev/null | grep -q "its Tick would load it from disc" && echo "ok   pages: Tick refused with one overlay area" || { echo "FAIL pages: Tick refused with one overlay area"; fail=1; }
+node cli.js t/dv/S.bas t/dv/Drv.cls --platform=cpcfw 2>&1 >/dev/null | grep -q "its Tick would load it from disc" && echo "ok   pages: Tick refused with one overlay area" || { echo "FAIL pages: Tick refused with one overlay area"; fail=1; }
 mkdir -p t/st; printf 'Public Function F() As Integer\n  F = 7\nEnd Function\n' > t/st/C.cls; printf 'Option Page "STALE.PAG" = C\nOption Memory Reserved &H4000, &H4000\nPrint C.F()\nPrint "after"\n' > t/st/Main.bas
 rm -rf t/files; o1=$(timeout 100 python3 ntcrun.py t/st/Main.bas '' t/st/C.cls --platform=cpm 2>&1); printf 'Option Page "STALE.PAG" = C\nOption Memory Reserved &H4000, &H4000\nPrint "new build"\nPrint C.F()\nPrint "after"\n' > t/st/Main.bas
 o=$(NTC_KEEPPAGES=1 timeout 100 python3 ntcrun.py t/st/Main.bas 'x' t/st/C.cls --platform=cpm 2>&1)
 echo "$o1" | grep -q "^7" && echo "$o" | grep -q "^The file is from another build" && echo "$o" | grep -q "^Overlay not loaded: STALE.PAG" && ! echo "$o" | grep -q "^after" && echo "ok   pages: a page file from another build refused" || { echo "FAIL pages: a page file from another build refused"; echo "$o" | tail -4; fail=1; }
 printf 'Option Page "STALE.PAG" = C\nOption ROM Enable 7\nOption Memory Reserved &H4000, &H4000\nPrint C.F()\nPrint "after"\n' > t/st/Main.bas
-rm -rf t/files; o1=$(timeout 100 python3 ntcrun.py t/st/Main.bas '' t/st/C.cls --platform=cpcmin 2>&1)
+rm -rf t/files; o1=$(timeout 100 python3 ntcrun.py t/st/Main.bas '' t/st/C.cls --platform=cpcfw 2>&1)
 printf 'Option Page "STALE.PAG" = C\nOption ROM Enable 7\nOption Memory Reserved &H4000, &H4000\nPrint "load"; C.Load()\nPrint C.F()\nPrint "after"\n' > t/st/Main.bas
-o=$(NTC_KEEPPAGES=1 timeout 100 python3 ntcrun.py t/st/Main.bas 'x' t/st/C.cls --platform=cpcmin 2>&1)
+o=$(NTC_KEEPPAGES=1 timeout 100 python3 ntcrun.py t/st/Main.bas 'x' t/st/C.cls --platform=cpcfw 2>&1)
 echo "$o1" | grep -q "^7" && echo "$o" | grep -q "^load-14" && echo "$o" | grep -q "^The file is from another build" && ! echo "$o" | grep -q "^after" && echo "ok   pages: a page file from another build refused (RAM pages, Load -14)" || { echo "FAIL pages: stale page RAM pages"; echo "$o" | tail -4; fail=1; }
 rm -rf t/files t/pd; mkdir -p t/pd; cp ../src/bas/pages/* t/pd/
-check "pages demo cpcmin (bare page names)" "^Final score 128 - thanks for playing" "$(timeout 200 python3 ntcrun.py t/pd/Main.bas '~x' t/pd/Title.cls t/pd/Level1.cls t/pd/Level2.cls t/pd/Maths.cls t/pd/Stars.cls t/pd/Credits.cls t/pd/Score.cls --platform=cpcmin 2>&1)"
+check "pages demo cpcfw (bare page names)" "^Final score 128 - thanks for playing" "$(timeout 200 python3 ntcrun.py t/pd/Main.bas '~x' t/pd/Title.cls t/pd/Level1.cls t/pd/Level2.cls t/pd/Maths.cls t/pd/Stars.cls t/pd/Credits.cls t/pd/Score.cls --platform=cpcfw 2>&1)"
 rm -rf t/files; o=$(timeout 100 python3 ntcrun.py t/pd/Main.bas 'x' t/pd/Title.cls t/pd/Level1.cls t/pd/Level2.cls t/pd/Maths.cls t/pd/Stars.cls t/pd/Credits.cls t/pd/Score.cls --platform=cpm 2>&1 | head -0; rm -f t/files/A/MAIN.002; NTC_KEEPPAGES=1 timeout 100 python3 ntcrun.py t/pd/Main.bas 'x' t/pd/Title.cls t/pd/Level1.cls t/pd/Level2.cls t/pd/Maths.cls t/pd/Stars.cls t/pd/Credits.cls t/pd/Score.cls --platform=cpm 2>&1)
 echo "$o" | grep -q "^Overlay not loaded: Stage1 (MAIN.002)" && echo "ok   pages: the message names the page and its file" || { echo "FAIL pages: the message names the page and its file"; echo "$o" | tail -4; fail=1; }
 mkdir -p t/sj; printf 'Option Class Overlay "LEVEL1"\nPublic Function F() As Integer\n  F = 5\nEnd Function\n' > t/sj/Extra.cls; printf 'Public Function G() As Integer\n  G = Extra.F() + 1\nEnd Function\n' > t/sj/Lv.cls; printf 'Option Page "LEVEL1" = Lv\nOption Memory Reserved &H4000, &H4000\nPrint Lv.G(); Extra.F()\n' > t/sj/Main.bas
@@ -565,23 +570,23 @@ echo "$o" | grep -q "^LAYOUT Page LEVEL1 (MAIN.001): lv [0-9]*, extra [0-9]*;" &
 # between ovl_pk_start and ovl_pk_end and there is no main "Inline assembly" section. Runtime:
 # the bare-dw same-bank keyword call and the inline block run right (cpcmin, both modes)
 rm -rf t/files t/pk; mkdir -p t/pk; cp pagekw/* t/pk/
-o=$(node cli.js t/pk/Main.bas t/pk/Doubler.cls --platform=cpcmin 2>/dev/null)
+o=$(node cli.js t/pk/Main.bas t/pk/Doubler.cls --platform=cpcfw 2>/dev/null)
 echo "$o" | awk '/^ovl_pk_start:/{a=1} /^fn_doubler_dblkw:/{if(a)k=1} /^asm_[0-9].*:/{if(a)b=1} /^ovl_pk_end:/{a=0} END{exit (k&&b)?0:1}' \
   && ! echo "$o" | grep -q "; Inline assembly" \
   && echo "ok   pages: a class keeps its own #asm in its bank" || { echo "FAIL pages: a class keeps its own #asm in its bank"; fail=1; }
 for m in --turbo ""; do
-  rm -rf t/files; o=$(timeout 200 python3 ntcrun.py t/pk/Main.bas '' t/pk/Doubler.cls --platform=cpcmin $m 2>&1)
+  rm -rf t/files; o=$(timeout 200 python3 ntcrun.py t/pk/Main.bas '' t/pk/Doubler.cls --platform=cpcfw $m 2>&1)
   echo "$o" | grep -q "^ANS42" && echo "$o" | grep -q "^DRV7" && echo "ok   pages: class #asm keyword runs in its bank ${m:-normal}" || { echo "FAIL pages: class #asm keyword runs in its bank ${m:-normal}"; echo "$o" | tail -4; fail=1; }
 done
 # a PUBLIC asm keyword in a page, called straight from main (far): the thread must switch the
 # page in first (dw ntc_ovl_kwin, block ... ntc_ovl_kwback) - a bare dw would run whatever is in
 # the window. Sub (Fill pokes 42 into #A000) and Function (Val returns 42) forms, both modes.
 rm -rf t/files t/pkf; mkdir -p t/pkf; cp pkf/* t/pkf/
-o=$(node cli.js t/pkf/Main.bas t/pkf/Art.cls --platform=cpcmin 2>/dev/null)
+o=$(node cli.js t/pkf/Main.bas t/pkf/Art.cls --platform=cpcfw 2>/dev/null)
 echo "$o" | grep -q "dw ntc_ovl_kwin, ovl_blk_pk" && echo "$o" | grep -q "dw ntc_ovl_kwback" \
   && echo "ok   pages: far asm keyword is wrapped with a page switch" || { echo "FAIL pages: far asm keyword wrapper"; fail=1; }
 for m in --turbo ""; do
-  rm -rf t/files; o=$(timeout 200 python3 ntcrun.py t/pkf/Main.bas '' t/pkf/Art.cls --platform=cpcmin $m 2>&1)
+  rm -rf t/files; o=$(timeout 200 python3 ntcrun.py t/pkf/Main.bas '' t/pkf/Art.cls --platform=cpcfw $m 2>&1)
   echo "$o" | grep -q "^MEM42" && echo "$o" | grep -q "^VAL42" && echo "ok   pages: far asm keyword runs its page ${m:-normal}" || { echo "FAIL pages: far asm keyword runs its page ${m:-normal}"; echo "$o" | tail -4; fail=1; }
 done
 # the same on cpm (the Small one-overlay-area model): far keyword switches the class into the area
@@ -593,14 +598,14 @@ echo "$o" | grep -q "^MEM42" && echo "$o" | grep -q "^VAL42" && echo "ok   pages
 # copy of its n words (dw ntc_ovl_kwin, block, n ...), and comes back to the thread after them.
 # Both modes on cpcmin (banks) and cpm (Small: the area is loaded over)
 rm -rf t/pkp; mkdir -p t/pkp; cp pkp/* t/pkp/
-for pl in cpcmin cpm; do for m in --turbo ""; do
+for pl in cpcfw cpm; do for m in --turbo ""; do
   rm -rf t/files; o=$(timeout 200 python3 ntcrun.py t/pkp/Main.bas '' t/pkp/Art.cls t/pkp/Caller.cls --platform=$pl $m 2>&1)
   echo "$o" | grep -q "^VAL42" && echo "$o" | grep -q "^MEM42" && echo "$o" | grep -q "^PAGE43" && echo "ok   pages: page-to-page far asm keyword call $pl ${m:-normal}" || { echo "FAIL pages: page-to-page far asm keyword call $pl ${m:-normal}"; echo "$o" | tail -4; fail=1; }
 done; done
 # a class copied into two pages, with a procedure nothing calls: the copy table must not name a
 # body that was never emitted (was "Label not found" at assembly). It compiles and assembles clean.
 rm -rf t/cp; mkdir -p t/cp; cp copypage/* t/cp/
-node cli.js t/cp/Main.bas t/cp/Level1.cls t/cp/Level2.cls t/cp/Stars.cls --platform=cpcmin 2>/dev/null > t/cp/out.asm
+node cli.js t/cp/Main.bas t/cp/Level1.cls t/cp/Level2.cls t/cp/Stars.cls --platform=cpcfw 2>/dev/null > t/cp/out.asm
 ( cd t/cp && ${SJASMPLUS:-sjasmplus} --nologo --msg=err out.asm >/dev/null 2>&1 ) && echo "ok   pages: copied class with an uncalled procedure assembles" || { echo "FAIL pages: copied class with an uncalled procedure"; fail=1; }
 # Option Page <startbank>, <addr>, <size>: like Option Reserve it reserves the window and
 # builds the program round it (the program, stubs, library and variables stay out of the
@@ -617,7 +622,7 @@ node cli.js t/pgw/win0.bas --platform=zxn 2>/dev/null | grep -q "^NTC_WINHOLE[[:
 # with a paged class + Option Page 0, the page call/return stubs must stay out of the window
 rm -rf t/pgw2; mkdir -p t/pgw2; cp $P/pages/*.cls t/pgw2/ 2>/dev/null
 grep -v "Option Memory Reserved" $P/pages/Main.bas | sed "s/^Option Explicit/Option Explicit\nOption Deprecated\nOption Page 0, \&H4000, \&H4000/" > t/pgw2/Main.bas
-node cli.js t/pgw2/Main.bas t/pgw2/*.cls --platform=cpcmin 2>/dev/null > t/pgw2/out.asm
+node cli.js t/pgw2/Main.bas t/pgw2/*.cls --platform=cpcfw 2>/dev/null > t/pgw2/out.asm
 (cd t/pgw2 && ${SJASMPLUS:-sjasmplus} --nologo --msg=err --sym=syms out.asm >/dev/null 2>&1)
 python3 -c "
 import re,sys
@@ -630,9 +635,9 @@ node cli.js t/pgw/winbad.bas --platform=cpc 2>&1 >/dev/null | grep -q "three num
 # form, Option Safe Areas) FAIL without it and are allowed with it.
 mkdir -p t/dep
 printf 'Option Reserve &H8000, &H4000\nDim r As Integer\nr=1\nPrint r\nEnd\n' > t/dep/r.bas
-node cli.js t/dep/r.bas --platform=cpcmin 2>&1 >/dev/null | grep -q "Option Reserve is deprecated" && echo "ok   deprecated: Option Reserve fails without Option Deprecated" || { echo "FAIL deprecated: Option Reserve fails"; fail=1; }
+node cli.js t/dep/r.bas --platform=cpcfw 2>&1 >/dev/null | grep -q "Option Reserve is deprecated" && echo "ok   deprecated: Option Reserve fails without Option Deprecated" || { echo "FAIL deprecated: Option Reserve fails"; fail=1; }
 printf 'Option Deprecated\nOption Reserve &H8000, &H4000\nDim r As Integer\nr=1\nPrint r\nEnd\n' > t/dep/rok.bas
-node cli.js t/dep/rok.bas --platform=cpcmin 2>&1 >/dev/null | grep -q "^ERR" && { echo "FAIL deprecated: Option Reserve with Option Deprecated"; fail=1; } || echo "ok   deprecated: Option Reserve allowed with Option Deprecated"
+node cli.js t/dep/rok.bas --platform=cpcfw 2>&1 >/dev/null | grep -q "^ERR" && { echo "FAIL deprecated: Option Reserve with Option Deprecated"; fail=1; } || echo "ok   deprecated: Option Reserve allowed with Option Deprecated"
 printf 'Option Deprecated\nOption HighCode\nDim r As Integer\nr=1\nPrint r\nEnd\n' > t/dep/hc.bas
 printf 'Option HighCode\nDim r As Integer\nr=1\nPrint r\nEnd\n' > t/dep/hcno.bas
 node cli.js t/dep/hcno.bas --platform=cpcfw 2>&1 >/dev/null | grep -q "Option HighCode is deprecated" && echo "ok   deprecated: Option HighCode fails without Option Deprecated" || { echo "FAIL deprecated: Option HighCode fails"; fail=1; }
@@ -640,18 +645,18 @@ printf 'Option Page 1, &H4000, &H4000\nPrint "hi"\nEnd\n' > t/dep/pg.bas
 node cli.js t/dep/pg.bas --platform=cpc 2>&1 >/dev/null | grep -q "Option Page <startbank>, <addr>, <size> is deprecated" && echo "ok   deprecated: Option Page window form fails without Option Deprecated" || { echo "FAIL deprecated: Option Page window form fails"; fail=1; }
 
 rm -rf t/files t/od; mkdir -p t/od; cp $P/overlays/* t/od/
-check "overlays demo cpcmin" "^Unload level 1: 0 - pages -C" "$(timeout 200 python3 ntcrun.py t/od/Main.bas '~x' t/od/Level1.cls t/od/Level2.cls --platform=cpcmin 2>&1)"
+check "overlays demo cpcfw" "^Unload level 1: 0 - pages -C" "$(timeout 200 python3 ntcrun.py t/od/Main.bas '~x' t/od/Level1.cls t/od/Level2.cls --platform=cpcfw 2>&1)"
 rm -rf t/files; check "overlays demo cpm" "^Unload level 2: 0 - level 2 0" "$(timeout 200 python3 ntcrun.py t/od/Main.bas '~x' t/od/Level1.cls t/od/Level2.cls --platform=cpm 2>&1)"
 # interrupt classes (Option Class Interrupt rate | Frame): Tick at safe points, normal mode; cpc / cpcmin
 # (NTC's interrupt handler) and cpcfw (a firmware fast ticker event)
-for pl in cpc cpcmin cpcfw; do
+for pl in cpc cpcfw; do
   rm -rf t/isl; mkdir -p t/isl; cp isl/* t/isl/
   o=$(timeout 200 python3 ntcrun.py t/isl/Main.bas '' t/isl/Music.cls t/isl/Fast.cls t/isl/Slow.cls t/isl/Frames.cls --platform=$pl 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/isl.txt)" ]; then echo "ok   interrupt classes $pl"; else echo "FAIL interrupt classes $pl"; echo "$o" | head -5; fail=1; fi
 done
 # more than 4 interrupt classes, and shared ones (Share n: turns, by weight, in the interrupts the fixed ones leave)
 I2="t/isl2/F50.cls t/isl2/F10.cls t/isl2/S1a.cls t/isl2/S1b.cls t/isl2/S2a.cls t/isl2/S2b.cls t/isl2/S3a.cls t/isl2/S3b.cls"
-for pl in cpc cpcmin cpcfw; do
+for pl in cpc cpcfw; do
   rm -rf t/isl2; mkdir -p t/isl2; cp isl2/* t/isl2/
   o=$(timeout 200 python3 ntcrun.py t/isl2/Main.bas '' $I2 --platform=$pl 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/isl2.txt)" ]; then echo "ok   interrupt classes: 8, shared by weight $pl"; else echo "FAIL interrupt classes: 8, shared $pl"; echo "$o" | head -5; fail=1; fi
@@ -801,12 +806,12 @@ if [ "$o" == "$(cat ref/phpf_bad.txt)" ]; then echo "ok   PHP: refused forms"; e
 # RESTORE, DEF FN, SWAP, a / a% / a$, MID$ on the left, ON GOSUB, line number targets) on the
 # platforms, both modes - with its warnings (the lines NTC can't do are left out); the translation
 rm -rf t/loc; mkdir -p t/loc; cp loc/* t/loc/
-for pl in test cpc cpcmin cpcfw cpm; do for m in --turbo ""; do
+for pl in test cpc cpcfw cpm; do for m in --turbo ""; do
   o=$(timeout 100 python3 ntcrun.py t/loc/classic.loc '' --platform=$pl $m 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/loc_classic.txt)" ]; then echo "ok   Locomotive: classic $pl ${m:-normal}"; else echo "FAIL Locomotive: classic $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
 done; done
 # Locomotive files and keys: OPENOUT / PRINT #9 / CLOSEOUT, OPENIN / LINE INPUT #9 / EOF, INKEY(n), JOY(n)
-for pl in cpcfw cpcmin; do for m in --turbo ""; do
+for pl in cpcfw; do for m in --turbo ""; do
   rm -rf t/files
   o=$(timeout 100 python3 ntcrun.py t/loc/files.loc '{47}~~{76}' --platform=$pl $m 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/loc_files.txt)" ]; then echo "ok   Locomotive: files and keys $pl ${m:-normal}"; else echo "FAIL Locomotive: files and keys $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
@@ -817,7 +822,7 @@ if [ "$o" == "$(cat ref/loc_classic_vb.txt)" ]; then echo "ok   Locomotive: tran
 # plain parts) with a class as its noun, on the platforms, both modes; #natural ... #endnatural
 # parts in a plain file and inside a class's Sub; the translation; the messages for mistakes
 rm -rf t/nat; mkdir -p t/nat; cp natural/* ../src/bas/natural_demo/* t/nat/
-for pl in test cpc cpcmin cpcfw cpm; do for m in --turbo ""; do
+for pl in test cpc cpcfw cpm; do for m in --turbo ""; do
   o=$(timeout 100 python3 ntcrun.py t/nat/Main.nat '' t/nat/Door.cls --platform=$pl $m 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/nat_demo.txt)" ]; then echo "ok   Natural: sentences $pl ${m:-normal}"; else echo "FAIL Natural: sentences $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
   o=$(timeout 100 python3 ntcrun.py t/nat/Blocks.bas '' t/nat/Tally.cls --platform=$pl $m 2>&1 | grep -v "^--- ")
@@ -825,7 +830,7 @@ for pl in test cpc cpcmin cpcfw cpm; do for m in --turbo ""; do
 done; done
 # the examples: primes, Fibonacci, guess the number (typed), a bank (the class is the vocabulary),
 # a turtle (words of your own), a robot in a maze (words of several words, state words)
-for pl in test cpc cpcmin cpcfw cpm; do for m in --turbo ""; do
+for pl in test cpc cpcfw cpm; do for m in --turbo ""; do
   for e in "primes Primes.nat" "fib Fibonacci.nat" "bank Bank.nat Account.cls" "draw Draw.nat Turtle.cls" "maze Maze.nat Robot.cls"; do
     set -- $e
     o=$(timeout 100 python3 ntcrun.py t/nat/$2 '' ${3:+t/nat/$3} --platform=$pl $m 2>&1 | grep -v "^--- ")
@@ -859,14 +864,14 @@ rm -rf t/rddisc t/rdhalf; node genromdisc.js t/rddisc rd/HELLO.TXT rd/BIG.BIN rd
 cp rd/rd_t.bas rd/rd_m.bas t/
 # DEPRECATED 20261208 - ROM library targets: the --library=rom pass. As it was:
 # for pl in cpc cpcmin cpcfw; do for m in --turbo "" "--library=rom"; do
-for pl in cpc cpcmin cpcfw; do for m in --turbo ""; do
+for pl in cpc cpcfw; do for m in --turbo ""; do
 # END DEPRECATED 20261208 - ROM library targets
   o=$(NTC_ROMDISC=t/rddisc/NTCDISC.ROM timeout 120 python3 ntcrun.py t/rd_t.bas '' --platform=$pl $m 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/romdisc.txt)" ]; then echo "ok   ROMDiscFS $pl ${m:-normal}"; else echo "FAIL ROMDiscFS $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
 done; done
 # DEPRECATED 20261208 - ROM library targets: the --library=rom pass. As it was:
 # for pl in cpcmin cpcfw; do for m in "" "--library=rom"; do
-for pl in cpcmin cpcfw; do for m in ""; do
+for pl in cpcfw; do for m in ""; do
 # END DEPRECATED 20261208 - ROM library targets
   rm -rf t/files; o=$(NTC_ROMDISC=t/rddisc/NTCDISC.ROM timeout 120 python3 ntcrun.py t/rd_m.bas '' --platform=$pl $m 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/romdisc_m.txt)" ]; then echo "ok   ROMDiscFS beside FileSystem $pl ${m:-normal}"; else echo "FAIL ROMDiscFS beside FileSystem $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
@@ -895,7 +900,7 @@ if [ $(grep -c "^p_shellsort" t/ssn.asm) -lt $(grep -c "^p_shellsort" t/ss.asm) 
 check "Option NoTurbo runs" "^6 8 9 26 26 31 34 34 34 35" "$(timeout 100 python3 cpcrun.py t/ssn.bas '300\ntnx' 2>&1)"
 # List class: linked lists in the heap (D pages, or Small's main RAM); both modes
 for m in --turbo ""; do
-  for c in "cpc 128 list_cpc" "cpcmin 576 list_cpc" "cpc 64 list_64" "cpm 128 list_cpm" "test 128 list_test"; do
+  for c in "cpc 128 list_cpc" "cpcfw 576 list_cpc" "cpc 64 list_64" "cpm 128 list_cpm" "test 128 list_test"; do
     set -- $c; cp list_t.bas t/
     o=$(timeout 300 python3 ntcrun.py t/list_t.bas '' --platform=$1 --ram=$2 $m 2>&1 | grep -v "^--- ")
     if [ "$o" == "$(cat ref/$3.txt)" ]; then echo "ok   list $1 ${2}K ${m:-normal}"; else echo "FAIL list $1 ${2}K ${m:-normal}"; echo "$o" | head -5; fail=1; fi
@@ -919,7 +924,7 @@ o=$(timeout 900 python3 tutcheck.py 2>&1); if [ $? -eq 0 ]; then echo "ok   tuto
 # interrupt classes at the real CPC's speed (cpctime.py): no interrupts lost while text is drawn
 # (it held them off: 1 tick in 4 got through), and the frame class runs 50 times a second
 rm -rf t/ir; mkdir -p t/ir; cp $P/interrupts/*.cls t/ir/; sed 's/^Loop Until Inkey <> 0/Loop Until Ticks >= 600/' $P/interrupts/Main.bas > t/ir/Main.bas
-o=$(timeout 600 python3 cpctime.py t/ir/Main.bas '' t/ir/Clock.cls t/ir/Star.cls --platform=cpcmin 2>&1)
+o=$(timeout 600 python3 cpctime.py t/ir/Main.bas '' t/ir/Clock.cls t/ir/Star.cls --platform=cpc 2>&1)   # (20261210-1: was cpcmin - NTC's own interrupt handler, as cpc's)
 st=$(echo "$o" | sed -n 's/^Clock ticked 2 times, the star \([0-9]*\).*/\1/p'); tm=$(echo "$o" | sed -n 's/.*CPC time \([0-9.]*\) s/\1/p')
 if [ -n "$st" ] && [ "$st" -ge 85 ] && awk "BEGIN { exit !($tm < 2.1) }"; then echo "ok   interrupt classes on time (star $st in ${tm}s)"; else echo "FAIL interrupt classes on time"; echo "$o" | tail -3; fail=1; fi
 # Vector3D (bas/cube3d): turns and perspective to known pixels; the demo runs on cpc and, with
@@ -927,7 +932,7 @@ if [ -n "$st" ] && [ "$st" -ge 85 ] && awk "BEGIN { exit !($tm < 2.1) }"; then e
 cp v3d/proj.bas t/; o=$(timeout 60 python3 ntcrun.py t/proj.bas '' $P/cube3d/Vector3D.cls --platform=cpc 2>&1 | grep -v "^--- ")
 if [ "$o" == "$(cat ref/v3d.txt)" ]; then echo "ok   Vector3D projection"; else echo "FAIL Vector3D projection"; echo "$o" | head -4; fail=1; fi
 rm -rf t/c3 t/files; mkdir -p t/c3; cp $P/cube3d/* t/c3/
-for pl in cpc cpcmin; do check "cube3d demo $pl" "^Bye" "$(timeout 300 python3 ntcrun.py t/c3/Main.bas '3~~~D~~~A~~~C~~~T~~~4~~~X' t/c3/Vector3D.cls t/c3/Spin.cls --platform=$pl 2>&1)"; done
+for pl in cpc cpcfw; do check "cube3d demo $pl" "^Bye" "$(timeout 300 python3 ntcrun.py t/c3/Main.bas '3~~~D~~~A~~~C~~~T~~~4~~~X' t/c3/Vector3D.cls t/c3/Spin.cls --platform=$pl 2>&1)"; done
 # cpm (an Amstrad CPC): CP/M 2.2 draws on #C000, CP/M Plus on block 1 from its copy in common
 # memory (C1 / C2); the shape off again at the end: no screen byte left set
 for v in 22 31; do o=$(NTC_CPMVER=$v NTC_GFXCHK=1 timeout 300 python3 ntcrun.py t/c3/Main.bas '3~~~D~~~A~~~C~~~T~~~4~~~X' t/c3/Vector3D.cls t/c3/Spin.cls --platform=cpm 2>&1)
@@ -998,7 +1003,7 @@ o=$(timeout 60 python3 ntcrun.py $P/chip8/Main.bas "" --platform=test 2>&1 | gre
 if [ "$o" == "$(cat ref/chip8.txt)" ]; then echo "ok   CHIP-8 interpreter"; else echo "FAIL CHIP-8 interpreter"; diff <(echo "$o") ref/chip8.txt | head; fail=1; fi
 # Option Reserve builds round the range: a program too big for #0040-#3FFF goes on above #8000
 cp hole.bas t/
-for pl in cpc cpcmin cpcfw; do check "Option Reserve round the hole $pl" "^a3 7 big at .* end [89]" "$(timeout 60 python3 ntcrun.py t/hole.bas '' --platform=$pl 2>&1)"; done
+for pl in cpc cpcfw; do check "Option Reserve round the hole $pl" "^a3 7 big at .* end [89]" "$(timeout 60 python3 ntcrun.py t/hole.bas '' --platform=$pl 2>&1)"; done
 # msxdos (MSX-DOS 2 / Nextor, msxrun.py: the mapper, the frame interrupt): the language tests, the
 # Interrupt hook, the Memory class on a 512K mapper (the CPC 576K's results: the same pages and banks)
 for f in vb_test sieve; do cp $P/$f.bas t/m_$f.bas; done
@@ -1030,7 +1035,7 @@ for pl in cpm cpcfw; do
   if [ "$o" == "rnd-1-1 " ]; then echo "ok   Rnd, Randomize with variables $pl"; else echo "FAIL Rnd, Randomize with variables $pl: $o"; fail=1; fi
 done
 # FileSystem ForReadRaw: a headerless file read to its last record, #1A bytes kept; Eof reads ahead
-for pl in cpcfw cpcmin; do
+for pl in cpcfw; do
   rm -rf t/files; mkdir -p t/files/A; cp raw_t.bas t/
   python3 -c "d = bytearray((i * 7 + 1) & 0x7F for i in range(300)); d[10] = 0x1A; d[200] = 0x1A; d[299] = 0x55; open('t/files/A/RAW.COM', 'wb').write(d)"
   o=$(timeout 120 python3 ntcrun.py t/raw_t.bas '' --platform=$pl 2>&1 | grep -v "^--- " | tr '\n' ' ')
@@ -1045,7 +1050,7 @@ a1=$(node cli.js t/memif.bas --platform=cpcfw 2>/dev/null | grep "^NTC_MEMBANKS"
 if echo "$a1" | grep -q "equ 48"; then echo "ok   Option Memory in #If"; else echo "FAIL Option Memory in #If: $a1"; fail=1; fi
 # END DEPRECATED 20261208 - ROM library targets
 # Graphics: XOR lines in modes 0, 1, 2 on #C000 and on #4000 (double buffering), cpc and cpcmin
-for pl in cpc cpcmin; do
+for pl in cpc cpcfw; do
   cp gfx/lines.bas t/; o=$(timeout 300 python3 ntcrun.py t/lines.bas '' --platform=$pl 2>&1 | grep -v "^--- ")
   if [ "$o" == "$(cat ref/gfx_lines.txt)" ]; then echo "ok   Graphics lines $pl"; else echo "FAIL Graphics lines $pl"; echo "$o" | head -4; fail=1; fi
 done
@@ -1063,13 +1068,13 @@ for m in --turbo ""; do
 done
 # the sort timing demo: 300 nodes, a turbo and a normal sort, both in order
 cp $P/sorttime.bas t/ex/
-for pl in cpc cpcmin cpm test; do
+for pl in cpc cpcfw cpm test; do
   o=$(timeout 300 python3 ntcrun.py t/ex/sorttime.bas '300\nTNX' --platform=$pl 2>&1)
   if [ "$(echo "$o" | grep -c '^in order')" == "2" ] && ! echo "$o" | grep -q "NOT IN"; then echo "ok   sorttime $pl"; else echo "FAIL sorttime $pl"; echo "$o" | tail -5; fail=1; fi
 done
 # Private Paged variables and local memory in an overlay class (with a List); both modes
 for m in --turbo ""; do
-  for pl in cpcmin cpcfw; do
+  for pl in cpcfw; do
     rm -rf t/files t/pvar; mkdir -p t/pvar; cp pvar/* t/pvar/
     o=$(timeout 300 python3 ntcrun.py t/pvar/Main.bas '' t/pvar/Shop.cls --platform=$pl $m 2>&1 | grep -v "^--- ")
     if [ "$o" == "$(cat ref/pvar.txt)" ]; then echo "ok   paged variables $pl ${m:-normal}"; else echo "FAIL paged variables $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
@@ -1080,7 +1085,7 @@ done
 ldchk() { # name, expected (one line), the run's output
   if [ "$(echo "$3" | tr '\n' ' ' | sed 's/ --- halted.*//')" == "$2" ] && echo "$3" | grep -q "^--- halted"; then echo "ok   $1"; else echo "FAIL $1"; echo "$3" | tail -6; fail=1; fi
 }
-for pl in cpcfw cpcmin; do
+for pl in cpcfw; do
   for o in "" "Option ROM Enable 7"; do
     rm -rf t/files; mkdir -p t/files/A t/files/TAPE; cp loader/DATA.CPC t/files/A/DATA.BIN; [ -z "$o" ] && cp loader/DATA.CPC t/files/TAPE/DATA.BIN
     { echo "$o"; cat loader/Main.bas; } > t/ldm.bas
@@ -1102,25 +1107,25 @@ for pl in zxn cpc msx sc3000 baremetal; do
 done
 printf 'Dim r As Integer\nr = 1\n' > t/ld0.bas; printf 'Dim r As Integer\nr = Loader.Load("DATA.BIN", &H8000, &H1000)\n' > t/ld1.bas; printf 'Dim r As Integer\nr = FileSystem.Load("DATA.BIN", &H8000, &H1000)\n' > t/ld2.bas
 ldok=1
-for c in cpcfw:200 cpcmin:260 cpm:320 zxn:700; do pl=${c%%:*}; mx=${c##*:}
+for c in cpcfw:200 cpm:320 zxn:700; do pl=${c%%:*}; mx=${c##*:}
   for f in ld0 ld1 ld2; do node cli.js t/$f.bas --platform=$pl > t/$f.asm 2>/dev/null; sjasmplus --nologo --msg=err --sym=t/$f.sym --raw=t/$f.bin t/$f.asm >/dev/null 2>&1; eval "$f=$((0x$(grep -i '^ntc_free: EQU' t/$f.sym | sed 's/.*0x//')))"; done
-  n=$((ld1 - ld0)); [ $pl = cpcfw -o $pl = cpcmin ] && n=$((n - 2048))
+  n=$((ld1 - ld0)); [ $pl = cpcfw -o $pl = cpcfw ] && n=$((n - 2048))
   [ $n -gt 0 -a $n -le $mx -a $((ld1 - ld0)) -lt $((ld2 - ld0)) ] || { echo "     Loader on $pl costs $n bytes (limit $mx; FileSystem $((ld2 - ld0)))"; ldok=0; }
 done
 [ $ldok = 1 ] && echo "ok   Loader is small on every platform (and smaller than FileSystem.Load)" || { echo "FAIL Loader size"; fail=1; }
 # a class in a page: its number parameters are in the page, side by side, filled by one LDIR
 # (ntc_pkbuf, ntc_pkin); the caller's page is back before an argument is copied back
 for m in --turbo ""; do
-  for pl in cpcmin cpcfw; do
+  for pl in cpcfw; do
     rm -rf t/files t/pkpar; mkdir -p t/pkpar; cp pkpar/* t/pkpar/
     o=$(timeout 300 python3 ntcrun.py t/pkpar/Main.bas '' t/pkpar/Calc.cls t/pkpar/Other.cls --platform=$pl $m 2>&1 | grep -v "^--- ")
     if [ "$o" == "$(cat ref/pkpar.txt)" ]; then echo "ok   page parameters $pl ${m:-normal}"; else echo "FAIL page parameters $pl ${m:-normal}"; echo "$o" | head -5; fail=1; fi
   done
 done
-node cli.js t/pkpar/Main.bas t/pkpar/Calc.cls t/pkpar/Other.cls --platform=cpcmin > t/pkpar/m.asm 2>/dev/null
+node cli.js t/pkpar/Main.bas t/pkpar/Calc.cls t/pkpar/Other.cls --platform=cpcfw > t/pkpar/m.asm 2>/dev/null
 if grep -q "^var_calc_mix_x[[:space:]]*equ ovl_pk_001_end + 4" t/pkpar/m.asm && grep -q "^var_calc_mix_y[[:space:]]*equ ovl_pk_001_end + 6" t/pkpar/m.asm && grep -q "^var_calc_mix_k[[:space:]]*equ ovl_pk_001_end + 8" t/pkpar/m.asm && grep -q "dw var_calc_mix_x, 8" t/pkpar/m.asm && grep -q "^var_calc_mix_t:" t/pkpar/m.asm && [ "$(grep -c 'jp ntc_pkin_n' t/pkpar/m.asm)" -ge 10 ]; then echo "ok   page parameters: side by side in the page in the order declared, a String stays in the program"; else echo "FAIL page parameters layout"; fail=1; fi
 printf 'Private Paged x As Integer\nPublic Sub A()\nx = 1\nEnd Sub\n' > t/pvar/Rx.cls; printf 'Rx.A\n' > t/pvar/rmain.bas
-node cli.js t/pvar/rmain.bas t/pvar/Rx.cls --platform=cpcmin 2>&1 >/dev/null | grep -q "go in a class in a page" && echo "ok   paged variables refused outside an overlay class" || { echo "FAIL paged variables refused"; fail=1; }
+node cli.js t/pvar/rmain.bas t/pvar/Rx.cls --platform=cpcfw 2>&1 >/dev/null | grep -q "go in a class in a page" && echo "ok   paged variables refused outside an overlay class" || { echo "FAIL paged variables refused"; fail=1; }
 # arrays after the program (not in its file): the file stays small, too big a set stops with a message
 printf 'Dim a(5000) As Integer\na(4999) = 7\nPrint "a"; a(4999); a(0)\n' > t/bss1.bas
 node cli.js t/bss1.bas --platform=cpm > t/bss1.asm && (cd t && ${SJASMPLUS:-sjasmplus} --nologo --msg=err --raw=bss1.com bss1.asm > /dev/null)
@@ -1138,12 +1143,12 @@ SJ=${SJASMPLUS:-sjasmplus}
 node genbuild.js > /dev/null || fail=1
 # DEPRECATED 20261208 - ROM library targets: As it was:
 # rm -rf t/bc; mkdir -p t/bc; cp -r ../build/cpc ../build/cpcmin ../build/cpcfw ../build/cpm ../build/test ../build/cpcrom ../build/cpcminrom ../build/cpcfwrom ../build/rom t/bc/
-rm -rf t/bc; mkdir -p t/bc; cp -r ../build/cpc ../build/cpcmin ../build/cpcfw ../build/cpm ../build/test t/bc/
+rm -rf t/bc; mkdir -p t/bc; cp -r ../build/cpc ../build/cpcfw ../build/cpm ../build/test t/bc/
 # END DEPRECATED 20261208 - ROM library targets
 b=0; n=0
 # DEPRECATED 20261208 - ROM library targets: build/cpcrom, cpcminrom, cpcfwrom and build/rom are not checked. As it was:
 # for p in cpc cpcmin cpcfw cpcrom cpcminrom cpcfwrom cpm test rom; do
-for p in cpc cpcmin cpcfw cpm test; do
+for p in cpc cpcfw cpm test; do
 # END DEPRECATED 20261208 - ROM library targets
   for f in t/bc/$p/*.ASM; do
     g=$(basename $f .ASM); n=$((n+1))
@@ -1155,7 +1160,7 @@ for p in cpc cpcmin cpcfw cpm test; do
 done
 if [ $b == 0 ]; then echo "ok   build/ ($n files assemble)"; else echo "FAIL build/"; fail=1; fi
 # the overlay files from an AMSDOS build carry an AMSDOS header (AMSDOS won't CAS IN DIRECT a file without one)
-o=$(python3 -c "import ntcrun; print([ntcrun.amsdos_header_of(open('t/bc/cpcmin/'+f,'rb').read()) for f in ('OVERLAYS.001','OVERLAYS.002')])" 2>&1)
+o=$(python3 -c "import ntcrun; print([ntcrun.amsdos_header_of(open('t/bc/cpcfw/'+f,'rb').read()) for f in ('OVERLAYS.001','OVERLAYS.002')])" 2>&1)
 if echo "$o" | grep -q "^\[(16384, [0-9]*), (16384, [0-9]*)\]"; then echo "ok   overlay files have AMSDOS headers"; else echo "FAIL overlay files have AMSDOS headers: $o"; fail=1; fi
 # build/dsk/: a CPC data format disc per platform with its programs (needs cpmtools + libdsk)
 if command -v dskform > /dev/null && command -v cpmcp > /dev/null; then

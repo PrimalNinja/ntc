@@ -44,10 +44,10 @@ ntc_start2:
 			call #BCCE		; KL INIT BACK: ROM 7 (DE / HL come back as the new limits)
 			inc hl			; the first byte the ROMs took
 			ld (ntc_roms_at), hl
-			ld de, #A600
+			ld de, #A000		; <--- CHANGED (20261210-1: was #A600)  the ceiling as built
 			or a
 			sbc hl, de
-			jp nc, ntc_roms_fit	; AMSDOS alone (or no more): as usual
+			jp nc, ntc_roms_fit	; the ROMs took no more than down to #A000: as built
 			ld hl, (ntc_roms_at)
 			ld de, -16
 			add hl, de		; the event block under the ROMs' RAM: the new top
@@ -95,7 +95,7 @@ ntc_roms_msg2:	db ": no room for this program", 13, 10, "(fewer ROMs, or a small
 ntc_roms_fit:
 			di
 			IF NTC_PLATRSV == 0		; (with the platform's #A600-#BFFF Reserved in the map, the build goes round it)
-			ASSERT ntc_free <= #A600, "Option RomEnable: the program and its arrays must end below #A600 (the ROMs take their RAM from #ABFF down)"
+			ASSERT ntc_free <= #A000, "Option ROM Enable: the program and its arrays must end below #A000 (the ROMs take their RAM from #ABFF down)"
 			ENDIF
 ntc_roms_on:
 			ld a, 1
@@ -4307,8 +4307,11 @@ ntc_fwwrap:		db 0			; 1 = the last character made the firmware wrap
 ntc_irqset:		db 0			; 1 = the firmware's fast ticker calls ntc_fwevt
 ntc_irqv:		dw 0			; interrupt classes' counting (ntc_isl_tick), 0 = none
 ntc_irqix:		dw 0
-NTC_FWBLK	equ #A5F0		; the fast ticker's event block (central 32K, below the firmware)
-ntc_fwtop:		dw #A600		; the top of free RAM (#A5F0 with the fast ticker's block)
+; (20261210-1) the ceiling is #A000, it was #A600: room for a couple more background ROMs than AMSDOS
+; without the top having to move (it still moves lower by itself when the ROMs take more: the start code)
+NTC_FWTOP	equ #A000		; the top of free RAM as built
+NTC_FWBLK	equ NTC_FWTOP - 16	; the fast ticker's event block (central 32K, below the firmware): #9FF0
+ntc_fwtop:		dw NTC_FWTOP		; the top of free RAM (#9FF0 with the fast ticker's block)
 ntc_fwblk:		dw NTC_FWBLK		; the fast ticker's event block: lower (and the top with it) when the ROMs
 								; started take more RAM than AMSDOS's #A700-#ABFF (Option RomEnable)
 
@@ -4493,7 +4496,7 @@ fs_vols:		ds 145			; the volumes that worked, "A,C,M" (up to 16 of up to 8 lette
 fs_tmpn:		ds 9			; a volume name, capitals
 fs_rsxn:		ds 17			; a command name (last letter + #80), up to 16 letters
 			ASSERT NTC_BUFSIZE >= 2048, "FileSystem needs the whole 2K buffer (Option Buffer's size)"
-			ASSERT ntc_free <= #A600, "FileSystem on cpcfw: the program and its arrays must end below #A600 (AMSDOS's RAM)"
+			ASSERT ntc_free <= NTC_FWTOP, "FileSystem on cpcfw: the program and its arrays must end below #A000 (the firmware's and the ROMs' RAM is above)"
 
 fs_go0:
 			ld a, 1
@@ -5003,7 +5006,7 @@ ntc_vis = 1
 ntc_rg92:
 ;## ntc_plat_memtop ntc_plat_data
 ; ntc_plat_memtop - HL = the first byte the Memory class's Small heap must not
-; use: #A600 (the firmware's and AMSDOS's RAM is above), #A5F0 when the fast
+; use: #A000 (the firmware's and the ROMs' RAM is above), #9FF0 when the fast
 ; ticker's event block is there (Interrupt, interrupt classes). Called on the
 ; real stack (call / ret).
 ntc_plat_memtop:
@@ -5302,4 +5305,4 @@ ovl_ending_vsize	equ 0		; its page variables; its local memory is the rest, to #
 			DISPLAY "  page variables ", /D, ovl_ending_vsize, ", free ", /D, #8000 - (ovl_ending_end + ovl_ending_vsize)
 			SAVEAMSDOS "PAGES.004", ovl_ending_start, ovl_ending_end - ovl_ending_start, #4000
 
-NTC_STAMP	equ #2FBB		; the build stamp: the first word of every page file
+NTC_STAMP	equ #5179		; the build stamp: the first word of every page file

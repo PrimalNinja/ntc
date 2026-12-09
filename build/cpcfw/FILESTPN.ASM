@@ -939,8 +939,11 @@ ntc_fwwrap:		db 0			; 1 = the last character made the firmware wrap
 ntc_irqset:		db 0			; 1 = the firmware's fast ticker calls ntc_fwevt
 ntc_irqv:		dw 0			; interrupt classes' counting (ntc_isl_tick), 0 = none
 ntc_irqix:		dw 0
-NTC_FWBLK	equ #A5F0		; the fast ticker's event block (central 32K, below the firmware)
-ntc_fwtop:		dw #A600		; the top of free RAM (#A5F0 with the fast ticker's block)
+; (20261210-1) the ceiling is #A000, it was #A600: room for a couple more background ROMs than AMSDOS
+; without the top having to move (it still moves lower by itself when the ROMs take more: the start code)
+NTC_FWTOP	equ #A000		; the top of free RAM as built
+NTC_FWBLK	equ NTC_FWTOP - 16	; the fast ticker's event block (central 32K, below the firmware): #9FF0
+ntc_fwtop:		dw NTC_FWTOP		; the top of free RAM (#9FF0 with the fast ticker's block)
 ntc_fwblk:		dw NTC_FWBLK		; the fast ticker's event block: lower (and the top with it) when the ROMs
 								; started take more RAM than AMSDOS's #A700-#ABFF (Option RomEnable)
 
@@ -1102,7 +1105,7 @@ fs_tmpn:		ds 9			; a volume name, capitals
 fs_rsxn:		ds 17			; a command name (last letter + #80), up to 16 letters
 fs_buf			equ ntc_buf		; the 2K buffer CAS IN OPEN / CAS OUT OPEN want (shared with Memory.Copy)
 			ASSERT NTC_BUFSIZE >= 2048, "FileSystem needs the whole 2K buffer (Option Buffer's size)"
-			ASSERT ntc_free <= #A600, "FileSystem on cpcfw: the program and its arrays must end below #A600 (AMSDOS's RAM)"
+			ASSERT ntc_free <= NTC_FWTOP, "FileSystem on cpcfw: the program and its arrays must end below #A000 (the firmware's and the ROMs' RAM is above)"
 
 fs_go0:
 			ld a, 1
@@ -1606,7 +1609,7 @@ fs_sv_done:
 
 ;## ntc_plat_memtop ntc_plat_data
 ; ntc_plat_memtop - HL = the first byte the Memory class's Small heap must not
-; use: #A600 (the firmware's and AMSDOS's RAM is above), #A5F0 when the fast
+; use: #A000 (the firmware's and the ROMs' RAM is above), #9FF0 when the fast
 ; ticker's event block is there (Interrupt, interrupt classes). Called on the
 ; real stack (call / ret).
 ntc_plat_memtop:

@@ -6,7 +6,7 @@
 // section, and so on. When genrom.js stops on "... moved: variables and constants keep their
 // place", a dropped section is usually why (everything after it moved down).
 //
-//   node tools/ntccheck/romwhy.js [cpc|cpcmin|cpcfw] [NTC_SRC]   (default cpcfw, ../../src)
+//   node tools/ntccheck/romwhy.js [cpc|cpcfw] [NTC_SRC]   (default cpcfw, ../../src)
 //
 // Prints each dropped section with the labels it needed that were not there. Sections a CPC
 // platform doesn't have (the file system on cpc ...) are expected to be on the list.

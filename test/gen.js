@@ -7,7 +7,8 @@ var strLib68k = read('asm/ntc_lib_68k.asm');		// the 68000's keyword library (md
 var strLibX86 = read('asm/ntc_lib_x86.asm');		// the 80386's keyword library (towns)
 var strLibArm = read('asm/ntc_lib_arm.asm');		// the ARM's keyword library (cmm2)
 var strLibM65 = read('asm/ntc_lib_m65.asm');		// the 45GS02's keyword library (m65)
-var arrPlat = ['cpc', 'cpcmin', 'cpcfw', 'cpm', 'cyborgos', 'cyborgoshh', 'baremetal', 'test', 'zxn', 'zxndot', 'zxndotl', 'msx', 'msxcard', 'msx9990', 'msxdos', 'sc3000', 'colecovision', 'cpc9990', 'cpccard', 'md', 'm65', 'c64reu', 'pcw16', 'neogeo', 'neocd', 'amiga', 'ep128', 'ti83', 'ti89', 'x68000', 'towns', 'cmm2', 'trs80', 'system80', 'zeal', 'zealos'];
+// DEPRECATED 20261210 - cpcmin: 'cpcmin' is out of the list (asm/ntc_plat_cpcmin.asm stays, not bundled). It was: ['cpc', 'cpcmin', 'cpcfw', ...
+var arrPlat = ['cpc', 'cpcfw', 'cpm', 'cyborgos', 'cyborgoshh', 'baremetal', 'test', 'zxn', 'zxndot', 'zxndotl', 'msx', 'msxcard', 'msx9990', 'msxdos', 'sc3000', 'colecovision', 'cpc9990', 'cpccard', 'md', 'm65', 'c64reu', 'pcw16', 'neogeo', 'neocd', 'amiga', 'ep128', 'ti83', 'ti89', 'x68000', 'towns', 'cmm2', 'trs80', 'system80', 'zeal', 'zealos'];
 // a platform built on another: ";@base cpm" in asm/ntc_plat_<platform>.asm - its text is its own
 // file (the ;@ header, anything of its own) followed by the base's, less the base's ;@ lines it
 // has its own of and less the base's sections it has its own of (the same ;## name: its own
@@ -136,10 +137,10 @@ var arrExamples = [
 	{ name: 'Lists: a high score table in a linked list', files: ['lists.bas'] },
 	{ name: 'Sort timing: 5000 list nodes, turbo and normal', files: ['sorttime.bas'] },
 	{ name: 'Command line (System.CommandLine, or ask)', files: ['cmdline.bas'] },
-	{ name: '3D wireframe: cube, pyramid, Cobra (cpc, cpcmin, cpcfw)', files: ['cube3d/Main.bas', 'cube3d/Vector3D.cls', 'cube3d/Spin.cls'] },
-	{ name: 'Overlays: classes loaded at #4000 (cpcmin, cpcfw, cpm)', files: ['overlays/Main.bas', 'overlays/Level1.cls', 'overlays/Level2.cls'] },
-	{ name: 'Pages: classes placed in pages, copies (cpcmin, cpcfw, cpm)', files: ['pages/Main.bas', 'pages/Title.cls', 'pages/Level1.cls', 'pages/Level2.cls', 'pages/Maths.cls', 'pages/Stars.cls', 'pages/Credits.cls', 'pages/Score.cls'] },
-	{ name: 'Interrupt classes: Tick at a rate (cpc, cpcmin, cpcfw, zxn)', files: ['interrupts/Main.bas', 'interrupts/Clock.cls', 'interrupts/Star.cls'] },
+	{ name: '3D wireframe: cube, pyramid, Cobra (cpc, cpcfw)', files: ['cube3d/Main.bas', 'cube3d/Vector3D.cls', 'cube3d/Spin.cls'] },
+	{ name: 'Overlays: classes loaded at #4000 (cpcfw, cpm)', files: ['overlays/Main.bas', 'overlays/Level1.cls', 'overlays/Level2.cls'] },
+	{ name: 'Pages: classes placed in pages, copies (cpcfw, cpm)', files: ['pages/Main.bas', 'pages/Title.cls', 'pages/Level1.cls', 'pages/Level2.cls', 'pages/Maths.cls', 'pages/Stars.cls', 'pages/Credits.cls', 'pages/Score.cls'] },
+	{ name: 'Interrupt classes: Tick at a rate (cpc, cpcfw, zxn)', files: ['interrupts/Main.bas', 'interrupts/Clock.cls', 'interrupts/Star.cls'] },
 	{ name: 'Video chip console: scrolling, Mode, Locate (msx, sc3000, cpccard, cpc9990 ...)', files: ['vdp_console.bas'] },
 	{ name: 'Keys class: held keys and joysticks (cpc, zxn, msx, sc3000)', files: ['keys_test.bas'] },
 	{ name: 'VDP class: V9938 Screen 5, boxes, lines (msx, msxcard, cpc + AMSDAP card)', files: ['vdp_demo.bas'] },

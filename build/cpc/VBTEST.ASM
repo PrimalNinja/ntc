@@ -5105,13 +5105,15 @@ ntc_oom = 1		; (said once: the parts after this one reach it too)
 ntc_rg253:
 ;## ntc_plat_memtop
 ; ntc_plat_memtop - HL = the first byte the Memory class's Small heap must not
-; use: #A600 (the firmware's and AMSDOS's RAM is above). Called on the real
-; stack (call / ret), only by the Memory class.
+; use: #C000, the screen. (20261210-1: it was #A600, "the firmware's and AMSDOS's
+; RAM is above" - this platform keeps no firmware: a program loaded once, by a
+; BASIC loader say, with all the RAM its own.) Called on the real stack
+; (call / ret), only by the Memory class.
 ntc_plat_memtop:
 		IF NTC_ROMLIB
 			ld hl, NTC_ROMDATA	; (ROM: its RAM starts there)
 		ELSE
-			ld hl, #A600
+			ld hl, #C000		; <--- CHANGED (20261210-1: was #A600)
 		ENDIF
 			ret
 

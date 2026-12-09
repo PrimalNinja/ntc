@@ -19,9 +19,9 @@ sjasmplus; the 68000 targets (`md`, `x68000`, `neogeo`, `neocd`, `amiga`, `ti89`
 
 | Platform | CPU | Memory model | Console | Status |
 |---|---|---|---|---|
-| `cpc` | Z80 | flat 64K, `#4000` page/overlay window, screen `#C000` | direct screen, 25 rows | stable |
-| `cpcmin` | Z80 | as `cpc`, firmware kept for disc/ROM | direct screen | stable |
-| `cpcfw` | Z80 | as `cpc`, firmware text/keys | firmware | stable |
+| `cpc` | Z80 | flat 64K, no firmware kept (all the RAM to `#BFFF` the program's), `#4000` page/overlay window, screen `#C000` | direct screen, 25 rows | stable |
+| `cpcmin` | Z80 | as `cpc`, firmware kept for disc/ROM | direct screen | **deprecated 20261210** (refused by the compiler: `cpc` or `cpcfw`) |
+| `cpcfw` | Z80 | as `cpc`, firmware text/keys; the program to `#A000` (lower when the ROMs take more) | firmware | stable |
 | `cpc9990` | Z80 | `;@base cpc` | **on the V9990 card** (`&FF60`) | stable |
 | `cpccard` | Z80 | `;@base cpc` | on the V9938 card (`&FF88`) | stable |
 | `cpm` | Z80 | CP/M TPA (~61K), banks owned by the OS | BDOS | stable |

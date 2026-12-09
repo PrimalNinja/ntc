@@ -37,6 +37,38 @@ Packaging rule (what goes in the archive) - READ THIS BEFORE ZIPPING
 History (newest first)
 ======================
 
+20261210-1
+----------
+The CPC's models put right: cpc keeps no firmware, cpcfw's ceiling is #A000, cpcmin is retired.
+- cpc (no firmware: a program loaded once - by a BASIC loader, say - with all the RAM its own):
+  the Memory class's tables and heap run up to the screen at #C000. They stopped at #A600
+  ("the firmware's and AMSDOS's RAM is above" - src/asm/ntc_plat_cpc.asm, ntc_plat_memtop). So
+  cpc9990 and cpccard too (built on cpc). Option ROM Enable on cpc was already a warning with no
+  effect, and is. End still hands back to the caller.
+- cpcfw (the firmware and the ROMs): the top of free RAM as built is #A000, it was #A600 - #9FF0
+  with the fast ticker's block, it was #A5F0 (NTC_FWTOP, NTC_FWBLK in src/asm/ntc_plat_cpcfw.asm).
+  Room for a couple more background ROMs than AMSDOS before anything has to move; it still moves
+  lower by itself at the start when the ROMs take more (Option ROM Enable), and stops with "The
+  ROMs' RAM reaches down to ..." only when the program and its arrays reach it. FileSystem /
+  interrupts / Option ROM Enable: the program and its arrays must end below #A000 (#9FF0), the
+  assembly says so. Option Stack above #A000 is warned of.
+- cpcmin (NTC's own screen and keys, the firmware kept for discs; #A600-#BFFF fixed for it):
+  DEPRECATED. That fixed range was AMSDOS's size: with UniDOS and an IDE or SD node (the ROMs'
+  RAM from #A309) a cpcmin program could not start, whatever its size. The compiler refuses the
+  platform ("Platform cpcmin is deprecated (20261210): build for cpc ... or cpcfw ..."); it is out
+  of the IDE's list (src/ntc.html), the library bundle (test/gen.js), the builds (test/genbuild.js)
+  and the discs (test/gendsk.sh). Its source stays (src/asm/ntc_plat_cpcmin.asm). Marker, to bring
+  it back: "DEPRECATED 20261210 - cpcmin".
+- test/regress.sh: every cpcmin test runs on cpcfw (on cpc for cpctime's interrupt classes); in a
+  list of platforms that had both, cpcmin is out. Changed for it: the paged-window layout check
+  (fill2 ends under #4000 on cpcfw), the page class's Tick ("about 50" or 50-55: the firmware's
+  ticker), and the platform's own Reserved range test is commented out (cpcmin's alone). The
+  file as it was: deprecated/test/regress-20261209-1.sh.
+- Moved to deprecated (sent once, ntc-deprecated-<timestamp>.zip; no drop carries them):
+  build/cpcmin, build/dsk/cpcmin.dsk, build/dsk/cpcmintest.dsk. test/out has no cpcmin folders.
+- docs: a notice in NTC.md, architecture.md, userguide.md; targets.md; the tutorial has cpcmin
+  out (its run of 13.6 is on cpcfw).
+
 20261209-1
 ----------
 The CPC test harness opens a file that has no extension.

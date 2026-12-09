@@ -1067,8 +1067,11 @@ ntc_fwwrap:		db 0			; 1 = the last character made the firmware wrap
 ntc_irqset:		db 0			; 1 = the firmware's fast ticker calls ntc_fwevt
 ntc_irqv:		dw 0			; interrupt classes' counting (ntc_isl_tick), 0 = none
 ntc_irqix:		dw 0
-NTC_FWBLK	equ #A5F0		; the fast ticker's event block (central 32K, below the firmware)
-ntc_fwtop:		dw #A600		; the top of free RAM (#A5F0 with the fast ticker's block)
+; (20261210-1) the ceiling is #A000, it was #A600: room for a couple more background ROMs than AMSDOS
+; without the top having to move (it still moves lower by itself when the ROMs take more: the start code)
+NTC_FWTOP	equ #A000		; the top of free RAM as built
+NTC_FWBLK	equ NTC_FWTOP - 16	; the fast ticker's event block (central 32K, below the firmware): #9FF0
+ntc_fwtop:		dw NTC_FWTOP		; the top of free RAM (#9FF0 with the fast ticker's block)
 ntc_fwblk:		dw NTC_FWBLK		; the fast ticker's event block: lower (and the top with it) when the ROMs
 								; started take more RAM than AMSDOS's #A700-#ABFF (Option RomEnable)
 
@@ -1235,8 +1238,8 @@ ntc_ex_done:
 ; ticker event (KL NEW FAST TICKER, 300 a second) calls ntc_fwevt, which
 ; marks an Interrupt hook / interrupt classes as due - they run at the next
 ; safe point, as on cpc. The event block must be in the central 32K (the
-; firmware reads it with the lower ROM on): #A5F0, just under the firmware's
-; RAM, so the top of free RAM becomes #A5F0.
+; firmware reads it with the lower ROM on): #9FF0, just under the ceiling
+; (NTC_FWTOP, #A000), so the top of free RAM becomes #9FF0.
 ; The class is asynchronous, NOT express: the firmware (6128 ROM, KL EVENT
 ; at #01E2) calls an express event straight from the interrupt with the lower
 ; ROM on and never looks at the far address, so a routine below #4000 (this
@@ -1272,7 +1275,7 @@ ntc_fe_nohook:
 			or l
 			ret z
 			jp (hl)
-			ASSERT ntc_free <= NTC_FWBLK, "Interrupt / interrupt classes on cpcfw: the program and its arrays must end below #A5F0 (the firmware event block)"
+			ASSERT ntc_free <= NTC_FWBLK, "Interrupt / interrupt classes on cpcfw: the program and its arrays must end below #9FF0 (the firmware event block)"
 
 ; ============================================================
 ; File system (FileSystem class) - Load / Save through the firmware's
@@ -1288,7 +1291,7 @@ ntc_fe_nohook:
 ; RomEnable starts the ROMs again in the start code. The first file
 ; call checks: CAS IN OPEN (#BC77) a far call (RST 3, #DF) = AMSDOS has
 ; the cassette calls. AMSDOS's RAM is about #A700-#ABFF: the program
-; must end below #A600 (checked when assembling). Devices: AMSDOS's own
+; must end below #A000 (checked when assembling). Devices: AMSDOS's own
 ; commands |TAPE, |DISC, |A, |B (KL FIND COMMAND, then KL FAR PCALL).
 ; ============================================================
 ; The methods are keywords: arguments into fs_a1 .. fs_a3, the

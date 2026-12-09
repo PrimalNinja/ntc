@@ -14,7 +14,8 @@ mkdir -p ../build/dsk
 # DEPRECATED 20261208 - ROM library targets: cpcrom cpcminrom cpcfwrom are out of the list (their last
 # discs are in deprecated/build/dsk). The line as it was:
 # for p in cpc cpcmin cpcfw cpcrom cpcminrom cpcfwrom cpm; do
-for p in cpc cpcmin cpcfw cpm; do
+# DEPRECATED 20261210 - cpcmin: out of the list (its last disc is in deprecated/build/dsk). It was: for p in cpc cpcmin cpcfw cpm; do
+for p in cpc cpcfw cpm; do
 # END DEPRECATED 20261208 - ROM library targets
   w=t/dsk_$p; rm -rf $w; mkdir -p $w; cp ../build/$p/*.ASM $w/
   if [ $p == cpm ]; then x=COM; else x=BIN; fi

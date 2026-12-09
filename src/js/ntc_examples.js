@@ -209,7 +209,7 @@ var NTC_EXAMPLES = [
 		]
 	},
 	{
-		"name": "3D wireframe: cube, pyramid, Cobra (cpc, cpcmin, cpcfw)",
+		"name": "3D wireframe: cube, pyramid, Cobra (cpc, cpcfw)",
 		"files": [
 			{
 				"name": "Main.bas",
@@ -226,7 +226,7 @@ var NTC_EXAMPLES = [
 		]
 	},
 	{
-		"name": "Overlays: classes loaded at #4000 (cpcmin, cpcfw, cpm)",
+		"name": "Overlays: classes loaded at #4000 (cpcfw, cpm)",
 		"files": [
 			{
 				"name": "Main.bas",
@@ -243,7 +243,7 @@ var NTC_EXAMPLES = [
 		]
 	},
 	{
-		"name": "Pages: classes placed in pages, copies (cpcmin, cpcfw, cpm)",
+		"name": "Pages: classes placed in pages, copies (cpcfw, cpm)",
 		"files": [
 			{
 				"name": "Main.bas",
@@ -280,7 +280,7 @@ var NTC_EXAMPLES = [
 		]
 	},
 	{
-		"name": "Interrupt classes: Tick at a rate (cpc, cpcmin, cpcfw, zxn)",
+		"name": "Interrupt classes: Tick at a rate (cpc, cpcfw, zxn)",
 		"files": [
 			{
 				"name": "Main.bas",

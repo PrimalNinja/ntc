@@ -31,10 +31,10 @@ var arrPrograms = [
 	{ name: 'CMDLINE', files: ['cmdline.bas'] },
 	{ name: 'CITY3D', files: ['city3d/Main.bas', 'city3d/City.cls'], platforms: ['cpcfw'] },
 	{ name: 'AUCKLAND', files: ['auckland/Main.bas', 'auckland/S3d.cls'], platforms: ['cpcfw'] },
-	{ name: 'CUBE3D', files: ['cube3d/Main.bas', 'cube3d/Vector3D.cls', 'cube3d/Spin.cls'], platforms: ['cpc', 'cpcmin', 'cpcfw', 'cpm'] },
-	{ name: 'OVERLAYS', files: ['overlays/Main.bas', 'overlays/Level1.cls', 'overlays/Level2.cls'], platforms: ['cpcmin', 'cpcfw', 'cpm'] },
-	{ name: 'PAGES', files: ['pages/Main.bas', 'pages/Title.cls', 'pages/Level1.cls', 'pages/Level2.cls', 'pages/Maths.cls', 'pages/Stars.cls', 'pages/Credits.cls', 'pages/Score.cls'], platforms: ['cpcmin', 'cpcfw', 'cpm', 'zxn'] },
-	{ name: 'INTERRUP', files: ['interrupts/Main.bas', 'interrupts/Clock.cls', 'interrupts/Star.cls'], platforms: ['cpc', 'cpcmin', 'cpcfw', 'zxn'] },
+	{ name: 'CUBE3D', files: ['cube3d/Main.bas', 'cube3d/Vector3D.cls', 'cube3d/Spin.cls'], platforms: ['cpc', 'cpcfw', 'cpm'] },   // DEPRECATED 20261210 - cpcmin: was ['cpc', 'cpcmin', 'cpcfw', 'cpm']
+	{ name: 'OVERLAYS', files: ['overlays/Main.bas', 'overlays/Level1.cls', 'overlays/Level2.cls'], platforms: ['cpcfw', 'cpm'] },   // DEPRECATED 20261210 - cpcmin: was ['cpcmin', 'cpcfw', 'cpm']
+	{ name: 'PAGES', files: ['pages/Main.bas', 'pages/Title.cls', 'pages/Level1.cls', 'pages/Level2.cls', 'pages/Maths.cls', 'pages/Stars.cls', 'pages/Credits.cls', 'pages/Score.cls'], platforms: ['cpcfw', 'cpm', 'zxn'] },   // DEPRECATED 20261210 - cpcmin: was ['cpcmin', 'cpcfw', 'cpm', 'zxn']
+	{ name: 'INTERRUP', files: ['interrupts/Main.bas', 'interrupts/Clock.cls', 'interrupts/Star.cls'], platforms: ['cpc', 'cpcfw', 'zxn'] },   // DEPRECATED 20261210 - cpcmin: was ['cpc', 'cpcmin', 'cpcfw', 'zxn']
 	{ name: 'NUMBERED', files: ['numbered.bas'] },
 	{ name: 'NTCTEST', files: ['ntc_test.bas'] },
 	{ name: 'VBTEST', files: ['vb_test.bas'] },
@@ -61,7 +61,8 @@ var arrPrograms = [
 // DEPRECATED 20261208 - ROM library targets: 'cpcrom', 'cpcminrom', 'cpcfwrom' are out of the list (build/cpcrom,
 // build/cpcminrom, build/cpcfwrom: their last builds are in deprecated/build). The line as it was:
 // var arrPlatforms = ['cpc', 'cpcmin', 'cpcfw', 'cpm', 'test', 'zxn', 'zxndotl', 'cpcrom', 'cpcminrom', 'cpcfwrom', 'pcw16', 'neogeo', 'ti83', 'ti89', 'trs80', 'system80'];	// ...rom: Library: ROM (needs NTCCPC / NTCMIN / NTCFW.ROM); zxn: NAME.NEX; zxndotl: NAME.DOT, the Large Model dot command (the Small Model's 8K takes few of these programs); pcw16: Rosanne app (DRAFT, assemble-only - no XAnne here); ti83: TI-83+/84+ raw image (DRAFT, assembles; .8xp packaging is a post-step)
-var arrPlatforms = ['cpc', 'cpcmin', 'cpcfw', 'cpm', 'test', 'zxn', 'zxndotl', 'pcw16', 'neogeo', 'ti83', 'ti89', 'trs80', 'system80'];	// ...rom: Library: ROM (needs NTCCPC / NTCMIN / NTCFW.ROM); zxn: NAME.NEX; zxndotl: NAME.DOT, the Large Model dot command (the Small Model's 8K takes few of these programs); pcw16: Rosanne app (DRAFT, assemble-only - no XAnne here); ti83: TI-83+/84+ raw image (DRAFT, assembles; .8xp packaging is a post-step)
+// DEPRECATED 20261210 - cpcmin: 'cpcmin' is out of the list (build/cpcmin: its last build is in deprecated/build). It was: ['cpc', 'cpcmin', 'cpcfw', 'cpm', ...
+var arrPlatforms = ['cpc', 'cpcfw', 'cpm', 'test', 'zxn', 'zxndotl', 'pcw16', 'neogeo', 'ti83', 'ti89', 'trs80', 'system80'];	// ...rom: Library: ROM (needs NTCCPC / NTCMIN / NTCFW.ROM); zxn: NAME.NEX; zxndotl: NAME.DOT, the Large Model dot command (the Small Model's 8K takes few of these programs); pcw16: Rosanne app (DRAFT, assemble-only - no XAnne here); ti83: TI-83+/84+ raw image (DRAFT, assembles; .8xp packaging is a post-step)
 // END DEPRECATED 20261208 - ROM library targets
 var intErrors = 0;
 

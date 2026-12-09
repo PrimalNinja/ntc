@@ -28,6 +28,18 @@
 
 function ntcCompile(input_a, objOptions_a)
 {
+	// DEPRECATED 20261210 - cpcmin (the CPC "minimal firmware" target: NTC's own screen and keys, the firmware
+	// kept for discs, #A600-#BFFF fixed for it - AMSDOS's size, so it could not start with UniDOS and an IDE / SD
+	// node, whose ROMs take RAM from #A309). The platform is refused here, whoever gives it; its code
+	// (src/asm/ntc_plat_cpcmin.asm, the 'cpcmin' tests in this file) is as it was and is never reached.
+	// cpc is the target with no firmware (loaded once, all the RAM), cpcfw the one with the firmware and the
+	// ROMs. To bring it back: take this test out, and put back the lines under each
+	// "DEPRECATED 20261210 - cpcmin" (here, test/, src/ntc.html, docs/).
+	if (String((objOptions_a || {}).platform).toLowerCase() === 'cpcmin')
+	{
+		return { asm: '', libasm: '', vbfiles: [], layout: [], warnings: [], xref: [], map: '', errors: [{ file: '', line: 0, msg: 'Platform cpcmin is deprecated (20261210): build for cpc (no firmware: a program loaded once, with all the RAM) or cpcfw (the firmware and the ROMs: discs, an SD card)' }] };
+	}
+	// END DEPRECATED 20261210 - cpcmin
 	var objPlat = {};			// the platform file's ;@ settings (readPlatform)
 	var objOwnClass = {};
 	var objDefinesIn = {};		// predefined #Const values: NTC and NTC_<platform>
@@ -13712,9 +13724,9 @@ function ntcCompile(input_a, objOptions_a)
 				else
 				{
 					objStack = { addr: intValue, file: objRec.file, line: objRec.line };
-					if (((objOptions.platform === 'cpcfw') || (objOptions.platform === 'cpcmin')) && (intValue > 0xA600) && (intValue < 0xC000))
+					if ((objOptions.platform === 'cpcfw') && (intValue > 0xA000) && (intValue < 0xC000))		// <--- CHANGED (20261210-1: cpcfw's ceiling is #A000, it was #A600; cpcmin is gone)
 					{
-						arrWarnings.push({ file: objRec.file, line: objRec.line, msg: 'Option Stack ' + hex4(intValue) + ': on ' + objOptions.platform + ' #A600-#BFFF is the firmware\'s and AMSDOS\'s RAM' });
+						arrWarnings.push({ file: objRec.file, line: objRec.line, msg: 'Option Stack ' + hex4(intValue) + ': on ' + objOptions.platform + ' #A000-#BFFF is the firmware\'s and the ROMs\' RAM' });
 					}
 				}
 			}
@@ -14415,10 +14427,10 @@ function ntcCompile(input_a, objOptions_a)
 		// Library: ROM - the ROM's RAM is fixed): #A600 and up must be left free
 		arrAsm.push(strIndent + 'inc hl\t\t\t; the first byte the ROMs took');
 		arrAsm.push(strIndent + 'ld (ntc_roms_at), hl');
-		arrAsm.push(strIndent + 'ld de, #A600');
+		arrAsm.push(strIndent + 'ld de, #A000\t\t; <--- CHANGED (20261210-1: was #A600)  the ceiling as built');
 		arrAsm.push(strIndent + 'or a');
 		arrAsm.push(strIndent + 'sbc hl, de');
-		arrAsm.push(strIndent + 'jp nc, ntc_roms_fit\t; AMSDOS alone (or no more): as usual');
+		arrAsm.push(strIndent + 'jp nc, ntc_roms_fit\t; the ROMs took no more than down to #A000: as built');
 		if ((objOptions.platform === 'cpcfw') && (objOptions.library !== 'rom'))
 		{
 			objUsedT['ntc_plat_data'] = true;
@@ -14487,7 +14499,7 @@ function ntcCompile(input_a, objOptions_a)
 		}
 		arrAsm.push(strIndent + 'di');
 		arrAsm.push(strIndent + 'IF NTC_PLATRSV == 0\t\t; (with the platform\'s #A600-#BFFF Reserved in the map, the build goes round it)');
-		arrAsm.push(strIndent + 'ASSERT ntc_free <= #A600, "Option RomEnable: the program and its arrays must end below #A600 (the ROMs take their RAM from #ABFF down)"');
+		arrAsm.push(strIndent + 'ASSERT ntc_free <= #A000, "Option ROM Enable: the program and its arrays must end below #A000 (the ROMs take their RAM from #ABFF down)"');		// <--- CHANGED (20261210-1: was #A600)
 		arrAsm.push(strIndent + 'ENDIF');
 		arrAsm.push('ntc_roms_on:');
 	}
@@ -16384,7 +16396,7 @@ function ntcRomAsm(strPlatform_a, strReg_a, objOpt_a)
 		}
 		if (objSec_a.name === 'ntc_plat_data')
 		{
-			objSec_a.lines = objSec_a.lines.map(function(str_a) { return str_a.replace(/^(ntc_fwtop:\s+dw\s+)#A600\b/i, '$1NTC_ROMDATA'); });
+			objSec_a.lines = objSec_a.lines.map(function(str_a) { return str_a.replace(/^(ntc_fwtop:\s+dw\s+)(?:#A600|NTC_FWTOP)\b/i, '$1NTC_ROMDATA'); });
 		}
 	});
 
