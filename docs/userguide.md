@@ -1916,6 +1916,25 @@ Print "here"
 Sets the CPC screen mode (0 = 20 columns, 1 = 40, 2 = 80) and clears the screen. On CP/M it
 does nothing.
 
+`Mode 3` (`cpc`, `cpcfw`; build 20261211-1) is mode 2's screen as a fast text mode: 80 x 25,
+pen 1 on paper 0, the whole screen. Write it as the number 3: a variable holding 3 gives
+mode 2, as before, and only a program with `Mode 3` in it carries the code.
+
+- `cpcfw`: the characters 32 to 127 are written straight into screen memory from a copy of
+  the firmware's character set (taken when `Mode 3` runs), and the screen rolls by the
+  hardware with no wait for the frame flyback. The characters from 128 and the control codes
+  are still the firmware's, at the same cursor. No windows, no other pens. It costs about 1.5K
+  (768 bytes of it the copy of the character set).
+- `cpc`: the text was already written straight to the screen; in `Mode 3` the screen rolls by
+  the hardware and not by copying the 16K. The Graphics class takes the screen to start at
+  `#C000`: after a roll that is so again at `Cls` or `Mode`.
+
+The same screen comes out as in `Mode 2` (`test/mode3/Main.bas`, which `test/regress.sh` runs
+both ways). A program's own Z80 can use the parts: `ntc_m3_copy8` (DE = a character's 8
+bytes, HL = its place in screen memory), `ntc_m3_blank` (HL = a text row's place, B = its
+bytes: its 8 screen lines blanked) and `ntc_m3_crtc` (HL = the screen's offset: the CRTC's
+R12 / R13, the screen at `#C000`) - call / ret, on the real stack.
+
 ### Inkey, Inkey$
 
 `Inkey` / `Inkey$`

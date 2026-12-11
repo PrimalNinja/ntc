@@ -28,6 +28,15 @@
 ;@irq      2
 ;@cols     40
 ;@rows     25
+;
+; (20261211-1) Mode 3: mode 2's screen as a fast text mode (the literal: Mode 3). The characters
+; 32-127 are written straight into screen memory from a copy of the firmware's matrices (taken
+; from the lower ROM when Mode 3 runs: 768 bytes), a row's place comes from a table and the
+; screen rolls by the hardware (SCR SET OFFSET, no wait for the frame flyback). Pen 1 on paper
+; 0, the whole screen, no windows. Characters from 128 and the control codes (with their
+; parameters) go to the firmware at this cursor. Only a program with Mode 3 in it carries the
+; code (kw_mode3) and the copy: the tests of ntc_m3v in putc, newline, backspace, cls, mode and
+; exit are assembled only then (IF NTC_M3, set by the compiler).
 ; ============================================================
 
 ;## ntc_plat_data
@@ -40,6 +49,9 @@ ntc_fwwrap:		db 0			; 1 = the last character made the firmware wrap
 ntc_irqset:		db 0			; 1 = the firmware's fast ticker calls ntc_fwevt
 ntc_irqv:		dw 0			; interrupt classes' counting (ntc_isl_tick), 0 = none
 ntc_irqix:		dw 0
+		IF NTC_M3
+ntc_m3v:		dw 0			; <--- NEW (20261211-1)  MODE 3 (fast text): its jump table, 0 = not in MODE 3
+		ENDIF
 ; (20261210-1) the ceiling is #A000, it was #A600: room for a couple more background ROMs than AMSDOS
 ; without the top having to move (it still moves lower by itself when the ROMs take more: the start code)
 NTC_FWTOP	equ #A000		; the top of free RAM as built
@@ -73,6 +85,16 @@ ntc_fwjp:
 ; the last column, so only the column is counted here; a new line straight after
 ; that wrap is left out (it would leave an empty line)
 ntc_plat_putc:
+		IF NTC_M3
+			ld e, a					; <--- NEW (20261211-1)  MODE 3: its own putc (the table's first entry)
+			ld hl, (ntc_m3v)		; <--- NEW
+			ld a, h					; <--- NEW
+			or l					; <--- NEW
+			ld a, e					; <--- NEW
+			jr z, ntc_pc_slow		; <--- NEW
+			jp (hl)					; <--- NEW
+ntc_pc_slow:						; <--- NEW
+		ENDIF
 			ld iy, #BB5A			; TXT OUTPUT
 			ld (ntc_pclink), ix
 			ld ix, ntc_pc_back
@@ -97,6 +119,17 @@ ntc_pc_done:
 
 ; ntc_plat_newline - CR LF (the firmware scrolls); nothing straight after a wrap
 ntc_plat_newline:
+		IF NTC_M3
+			ld hl, (ntc_m3v)		; <--- NEW (20261211-1)  MODE 3: its own new line (the table's second entry)
+			ld a, h					; <--- NEW
+			or l					; <--- NEW
+			jr z, ntc_nl_slow		; <--- NEW
+			inc hl					; <--- NEW
+			inc hl					; <--- NEW
+			inc hl					; <--- NEW
+			jp (hl)					; <--- NEW
+ntc_nl_slow:						; <--- NEW
+		ENDIF
 			ld a, (ntc_fwwrap)
 			or a
 			jr z, ntc_nl_go
@@ -132,6 +165,16 @@ ntc_pclink:		dw 0
 ;## ntc_plat_backspace @unit ntc_plat_screen ntc_plat_fw ntc_plat_data ntc_data
 ; ntc_plat_backspace - back one, blank it, back again
 ntc_plat_backspace:
+		IF NTC_M3
+			ld hl, (ntc_m3v)		; <--- NEW (20261211-1)  MODE 3: its own (the table's third entry)
+			ld a, h					; <--- NEW
+			or l					; <--- NEW
+			jr z, ntc_bs_slow		; <--- NEW
+			ld de, 6				; <--- NEW
+			add hl, de				; <--- NEW
+			jp (hl)					; <--- NEW
+ntc_bs_slow:						; <--- NEW
+		ENDIF
 			xor a
 			ld (ntc_fwwrap), a
 			ld a, (ntc_curx)
@@ -171,6 +214,16 @@ ntc_plat_cls:
 			ld (ntc_fwwrap), a
 			ld (ntc_curx), a
 			ld (ntc_cury), a
+		IF NTC_M3
+			ld hl, (ntc_m3v)		; <--- NEW (20261211-1)  MODE 3: the screen's offset read again after it (the
+			ld a, h					; <--- NEW                table's fourth entry)
+			or l					; <--- NEW
+			jr z, ntc_cl_slow		; <--- NEW
+			ld de, 9				; <--- NEW
+			add hl, de				; <--- NEW
+			jp (hl)					; <--- NEW
+ntc_cl_slow:						; <--- NEW
+		ENDIF
 			ld iy, #BB6C			; TXT CLEAR WINDOW
 			jp ntc_fwcall
 
@@ -189,6 +242,10 @@ ntc_md_ok:
 			jr z, ntc_md_set
 			ld b, 80
 ntc_md_set:
+		IF NTC_M3
+			ld hl, 0				; <--- NEW (20261211-1)  out of MODE 3 (kw_mode3 sets it after this)
+			ld (ntc_m3v), hl		; <--- NEW
+		ENDIF
 			ld (ntc_smode), a
 			ld c, a
 			ld a, b
@@ -200,6 +257,332 @@ ntc_md_set:
 			ld a, c
 			ld iy, #BC0E			; SCR SET MODE
 			jp ntc_fwcall
+
+;## kw_mode3 ntc_data ntc_plat_screen ntc_plat_fw ntc_plat_data ntc_d_m3 ntc_m3prim @shared
+; ------------------------------------------------------------
+; (20261211-1) kw_mode3 - Mode 3: mode 2's screen as a fast text mode (the method of BASIC5's
+; mode3.asm: the row table, the screen's offset, the 8 bytes written one under the other, the
+; hardware roll). No call, no push: SP is the thread; IX is the return, the firmware calls go
+; through ntc_fwcall with the next step in IX.
+; ------------------------------------------------------------
+kw_mode3:
+			ld ix, ntc_next
+ntc_plat_mode3:
+			ld (ntc_m3lnk), ix
+			exx						; the firmware's ROM / mode byte (C')
+			ld a, c
+			exx
+			ld ixl, a
+			or #0C					; both ROMs off: the copy runs at #C000 (screen RAM, cleared just
+			ld b, #7F				; after), because the program itself can sit under the lower ROM
+			out (c), a
+			ld hl, ntc_m3_fc
+			ld de, #C000
+			ld bc, ntc_m3_fce - ntc_m3_fc
+			ldir
+			jp #C000
+; copied to #C000 and run there (no jumps inside: it runs at any address; nothing read from
+; RAM below #4000 while the lower ROM is on)
+ntc_m3_fc:
+			ld a, ixl
+			and #F3
+			or #08					; lower ROM on, upper ROM off
+			ld b, #7F
+			out (c), a
+			ld hl, #3900			; the firmware's character matrices, from char 32
+			ld de, ntc_m3font
+			ld bc, 96 * 8
+			ldir
+			ld a, ixl				; the ROMs as the firmware had them
+			ld b, #7F
+			out (c), a
+			jp ntc_m3_fcd
+ntc_m3_fce:
+ntc_m3_fcd:
+			ld a, 2					; SCR SET MODE 2 (it clears; the offset is 0, the cursor at the top)
+			ld ix, ntc_m3_set
+			jp ntc_plat_mode
+ntc_m3_set:
+			ld hl, 0
+			ld (ntc_m3off), hl
+			xor a
+			ld (ntc_m3skip), a
+			ld hl, ntc_m3_tab
+			ld (ntc_m3v), hl
+			ld ix, (ntc_m3lnk)
+			jp (ix)
+
+; the table ntc_m3v points at: putc (A), new line, backspace, cls
+ntc_m3_tab:
+			jp ntc_m3_putc
+			jp ntc_m3_nl
+			jp ntc_m3_bs
+			jp ntc_m3_cls
+
+; A = character at the cursor, the cursor moved on
+ntc_m3_putc:
+			ld e, a
+			ld a, (ntc_m3skip)		; a control code's parameters are the firmware's too
+			or a
+			jp nz, ntc_m3_parm
+			ld a, e
+			cp 32
+			jp c, ntc_m3_ctl
+			cp 128
+			jp nc, ntc_m3_hi
+			ld iy, ntc_m3_adv
+; ntc_m3_draw - A = character 32-127: its 8 bytes at the cursor's place, then jp (iy)
+ntc_m3_draw:
+			sub 32
+			ld l, a
+			ld h, 0
+			add hl, hl
+			add hl, hl
+			add hl, hl
+			ld de, ntc_m3font
+			add hl, de
+			ex de, hl				; DE = its matrix
+			ld a, (ntc_cury)		; the row's leftmost address from the table, the screen's
+			add a, a				; offset (it moves when the screen rolls) and the column
+			ld c, a
+			ld b, 0
+			ld hl, ntc_m3rows
+			add hl, bc
+			ld a, (hl)
+			inc hl
+			ld h, (hl)
+			ld l, a
+			ld bc, (ntc_m3off)
+			add hl, bc
+			ld a, (ntc_curx)
+			ld c, a
+			ld b, 0
+			add hl, bc
+			ld a, h
+			and 7
+			or #C0
+			ld h, a
+			ld b, 8					; (the next screen line is #800 on)
+		DUP 7
+			ld a, (de)
+			ld (hl), a
+			inc de
+			ld a, h
+			add a, b
+			ld h, a
+		EDUP
+			ld a, (de)
+			ld (hl), a
+			jp (iy)
+ntc_m3_adv:
+			ld (ntc_ip), sp			; the firmware's interrupts in after each character (its clock,
+			ld sp, (ntc_csp)		; the keyboard), on the real stack
+			ei
+			nop
+			di
+			ld sp, (ntc_ip)
+ntc_m3_adv2:
+			ld a, (ntc_curx)
+			inc a
+			cp 80
+			jr nc, ntc_m3_wrap
+			ld (ntc_curx), a
+			xor a
+			ld (ntc_fwwrap), a
+			jp (ix)
+ntc_m3_wrap:
+			ld a, 1					; wrapped: a new line straight after does nothing
+			ld (ntc_fwwrap), a
+			jr ntc_m3_line
+ntc_m3_nl:
+			ld a, (ntc_fwwrap)
+			or a
+			jr z, ntc_m3_line
+			xor a
+			ld (ntc_fwwrap), a
+			jp (ix)
+ntc_m3_line:
+			xor a
+			ld (ntc_curx), a
+			ld a, (ntc_cury)
+			inc a
+			cp 25
+			jr nc, ntc_m3_roll
+			ld (ntc_cury), a
+			jp (ix)
+; the screen rolled up a row: its offset 80 on (SCR SET OFFSET: the hardware, no wait for the
+; flyback), the new bottom row blanked. On the real stack, interrupts on.
+ntc_m3_roll:
+			ld a, 24
+			ld (ntc_cury), a
+			ld (ntc_hostix), ix
+			ld (ntc_ip), sp
+			ld sp, (ntc_csp)
+			ei
+			ld hl, (ntc_m3off)
+			ld bc, 80
+			add hl, bc
+			res 3, h
+			ld (ntc_m3off), hl
+			push hl
+			call #BC05				; SCR SET OFFSET
+			pop hl
+			ld bc, 24 * 80
+			add hl, bc
+			ld a, h
+			and 7
+			or #C0
+			ld h, a
+			ld b, 80
+			call ntc_m3_blank		; (ntc_m3prim: the library's)
+			di
+			ld sp, (ntc_ip)
+			ld ix, (ntc_hostix)
+			jp (ix)
+
+; backspace: back one (to the row above's end from the left edge), that place blanked
+ntc_m3_bs:
+			xor a
+			ld (ntc_fwwrap), a
+			ld a, (ntc_curx)
+			or a
+			jr nz, ntc_m3_bs_col
+			ld a, (ntc_cury)
+			or a
+			jr z, ntc_m3_ret
+			dec a
+			ld (ntc_cury), a
+			ld a, 80
+ntc_m3_bs_col:
+			dec a
+			ld (ntc_curx), a
+			ld a, ' '
+			ld iy, ntc_m3_ret
+			jp ntc_m3_draw
+ntc_m3_ret:
+			jp (ix)
+
+; Cls: the firmware's (TXT CLEAR WINDOW), then where the screen starts read again
+ntc_m3_cls:
+			ld (ntc_m3lnk), ix
+			ld iy, #BB6C
+			ld ix, ntc_m3_loc
+			jp ntc_fwcall
+ntc_m3_loc:
+			ld iy, #BC0B			; SCR GET LOCATION: HL = the offset
+			ld ix, ntc_m3_loc2
+			jp ntc_fwcall
+ntc_m3_loc2:
+			res 3, h
+			ld (ntc_m3off), hl
+			ld ix, (ntc_m3lnk)
+			jp (ix)
+
+; a character from 128: the firmware writes it, at this cursor
+ntc_m3_hi:
+			ld (ntc_m3lnk), ix
+			ld (ntc_m3ch), a
+			ld a, (ntc_curx)
+			inc a
+			ld h, a
+			ld a, (ntc_cury)
+			inc a
+			ld l, a
+			ld iy, #BB75			; TXT SET CURSOR
+			ld ix, ntc_m3_hi2
+			jp ntc_fwcall
+ntc_m3_hi2:
+			ld a, (ntc_m3ch)
+			ld iy, #BB5A			; TXT OUTPUT
+			ld ix, ntc_m3_hi3
+			jp ntc_fwcall
+ntc_m3_hi3:
+			ld ix, (ntc_m3lnk)
+			jp ntc_m3_adv2
+
+; a control code: the firmware's, from this cursor; its parameters (ntc_m3parms: how many) go to
+; it as they come, and after the last the cursor and the screen's offset are read back
+ntc_m3_ctl:
+			ld (ntc_m3lnk), ix
+			ld (ntc_m3ch), a
+			ld e, a
+			ld d, 0
+			ld hl, ntc_m3parms
+			add hl, de
+			ld a, (hl)
+			ld (ntc_m3skip), a
+			xor a
+			ld (ntc_fwwrap), a
+			ld a, (ntc_curx)
+			inc a
+			ld h, a
+			ld a, (ntc_cury)
+			inc a
+			ld l, a
+			ld iy, #BB75			; TXT SET CURSOR
+			ld ix, ntc_m3_ctl2
+			jp ntc_fwcall
+ntc_m3_parm:
+			dec a
+			ld (ntc_m3skip), a
+			ld (ntc_m3lnk), ix
+			ld a, e
+			ld (ntc_m3ch), a
+ntc_m3_ctl2:
+			ld a, (ntc_m3ch)
+			ld iy, #BB5A			; TXT OUTPUT
+			ld ix, ntc_m3_ctl3
+			jp ntc_fwcall
+ntc_m3_ctl3:
+			ld ix, (ntc_m3lnk)
+			ld a, (ntc_m3skip)
+			or a
+			jr z, ntc_m3_back
+			jp (ix)
+ntc_m3_back:
+			ld iy, #BB78			; TXT GET CURSOR: H = column, L = row (a place past the edge or
+			ld ix, ntc_m3_back2		; below the bottom is the next row's start, as the firmware
+			jp ntc_fwcall			; makes it when something is written there)
+ntc_m3_back2:
+			ld a, h
+			dec a
+			cp 80
+			jr c, ntc_m3_bk_col
+			xor a
+			inc l
+ntc_m3_bk_col:
+			ld (ntc_curx), a
+			ld a, l
+			dec a
+			ld (ntc_cury), a
+			ld iy, #BC0B			; SCR GET LOCATION: HL = the offset
+			ld ix, ntc_m3_back3
+			jp ntc_fwcall
+ntc_m3_back3:
+			res 3, h
+			ld (ntc_m3off), hl
+			ld ix, (ntc_m3lnk)
+			ld a, (ntc_cury)
+			cp 25
+			jp nc, ntc_m3_roll		; below the bottom: the screen rolls
+			jp (ix)
+
+;## ntc_d_m3 @data
+ntc_m3off:		dw 0			; MODE 3: the screen's offset
+ntc_m3lnk:		dw 0			; a return kept over the firmware's calls
+ntc_m3ch:		db 0			; the character going to the firmware
+ntc_m3skip:		db 0			; a control code's parameters still to come
+; the 25 rows' leftmost addresses (from the screen's start)
+ntc_m3rows:
+			dw 0, 80, 160, 240, 320
+			dw 400, 480, 560, 640, 720
+			dw 800, 880, 960, 1040, 1120
+			dw 1200, 1280, 1360, 1440, 1520
+			dw 1600, 1680, 1760, 1840, 1920
+; the control codes' parameters: how many each has
+ntc_m3parms:	db 0,1,0,0,1,1,0,0,0,0,0,0,0,0,1,1
+				db 0,0,0,0,0,0,1,1,0,9,4,0,3,2,0,2
+ntc_m3font:		ds 96 * 8		; the firmware's matrices for 32-127, copied when Mode 3 runs
 
 ;## ntc_plat_locate @unit ntc_plat_screen ntc_plat_fw ntc_plat_data ntc_data
 ; ntc_plat_locate - H = column, L = row, 1 based: TXT SET CURSOR
@@ -262,6 +645,27 @@ ntc_plat_ticks:
 ntc_plat_exit:
 			ld bc, #7FC0		; RAM setting back to plain (a Memory page may be in #4000)
 			out (c), c
+		IF NTC_M3
+			ld hl, (ntc_m3v)	; <--- NEW (20261211-1)  MODE 3: the firmware's cursor put where the text got to
+			ld a, h				; <--- NEW                (what the firmware prints next follows it)
+			or l				; <--- NEW
+			jr z, ntc_ex_m3n	; <--- NEW
+			ld hl, 0			; <--- NEW
+			ld (ntc_m3v), hl	; <--- NEW
+			ld (ntc_irqix), ix	; <--- NEW
+			ld a, (ntc_curx)	; <--- NEW
+			inc a				; <--- NEW
+			ld h, a				; <--- NEW
+			ld a, (ntc_cury)	; <--- NEW
+			inc a				; <--- NEW
+			ld l, a				; <--- NEW
+			ld iy, #BB75		; <--- NEW  TXT SET CURSOR
+			ld ix, ntc_ex_m3b	; <--- NEW
+			jp ntc_fwcall		; <--- NEW
+ntc_ex_m3b:						; <--- NEW
+			ld ix, (ntc_irqix)	; <--- NEW
+ntc_ex_m3n:						; <--- NEW
+		ENDIF
 			ld a, (ntc_irqset)	; the fast ticker out of the firmware's list
 			or a
 			jr z, ntc_ex_done

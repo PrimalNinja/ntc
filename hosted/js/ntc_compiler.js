@@ -127,6 +127,7 @@ function ntcCompile(input_a, objOptions_a)
 	function snPages() { var arrP = []; arrSaveNex.forEach(function(objS_a) { arrP = arrP.concat(objS_a.pages); }); return arrP; }
 	var arrRomEnable = null;	// Option RomEnable (cpcfw): null none, ['all'], or ROM numbers
 	var objStack = null;		// Option Stack: { addr, file, line } - the real stack's start
+	var blnMode3 = false;		// <--- NEW (20261211-1)  the program has Mode 3 (cpc, cpcfw: the fast text mode) - NTC_M3
 	var blnTermRt = false;		// the program calls StdIO.SetTerminal: the terminal's code is there whatever Option Terminal says
 	var strTerminal = 'none';	// Option Terminal (CP/M): none, vt52, ansi, adm3a, televideo		// platform class names the project replaces with its own
 	var objOptions = {
@@ -8338,6 +8339,15 @@ function ntcCompile(input_a, objOptions_a)
 					break;
 				}
 				objValue = compileValue(objRec_a.expr, 0);
+				// <--- NEW (20261211-1)  Mode 3 (the literal) on cpc / cpcfw: the fast text mode - its own
+				// keyword, so only a program with Mode 3 in it carries that code (a variable holding 3
+				// gives mode 2, as before)
+				if ((objValue.k === 'l') && (objValue.v === 3) && ((objOptions.platform === 'cpc') || (objOptions.platform === 'cpcfw')))
+				{
+					emit('kw_mode3', []);
+					blnMode3 = true;
+					break;
+				}
 				emit((objValue.k === 'l') ? 'kw_model' : 'kw_modev', [objValue]);
 				break;
 
@@ -14050,6 +14060,7 @@ function ntcCompile(input_a, objOptions_a)
 	arrAsm.push('NTC_MEMBANKS\tequ ' + Math.max(0, Math.min(64, Math.floor((Math.min(257, Math.max(1, objMemory.max || 257)) - 1) / 4))) + '\t\t; Option Memory: the most 64K banks the Memory class looks for');
 	arrAsm.push('NTC_ROMENABLE\tequ ' + ((arrRomEnable !== null) ? 1 : 0) + '\t\t; Option RomEnable (cpcfw, cpcmin): the start code starts the ROMs');
 	arrAsm.push('NTC_ROMLIB\tequ ' + ((objOptions.library === 'rom') ? 1 : 0) + '\t\t; 1 = the library is the keyword ROM (Library: ROM; ntcRomAsm builds it)');
+	arrAsm.push('NTC_M3\t\tequ ' + (blnMode3 ? 1 : 0) + '\t\t; <--- NEW (20261211-1)  1 = the program has Mode 3 (cpc, cpcfw): the platform\'s text routines look at ntc_m3v');
 	arrAsm.push('NTC_WINHOLE\tequ @@WINHOLE@@\t\t; 1 = the program is built round an Option Reserve range over the window #4000-#7FFF');
 	arrAsm.push('NTC_BUFSIZE\tequ ' + intBufSize + '\t\t; the library\'s buffer (ntc_buf: FileSystem, Memory.Copy): Option Buffer');
 	arrAsm.push('NTC_ISLN\tequ ' + Math.max(1, arrIslots.length) + '\t\t; interrupt classes (Option Class Interrupt): the slots ntc_isl has (8 bytes each)');
@@ -16448,7 +16459,7 @@ function ntcRomAsm(strPlatform_a, strReg_a, objOpt_a)
 	while (blnChanged)
 	{
 		blnChanged = false;
-		objDefined = { NTC_PGFIX: 1, ntc_pgfix: 1, NTC_ROMDATA: 1, NTC_ROMBSS: 1, NTC_STRMAX: 1, NTC_MEMBANKS: 1, NTC_WINHOLE: 1, NTC_WINPAGED: 1, NTC_INTS: 1, ntc_end: 1, NTC_BUFSIZE: 1, NTC_PLATRSV: 1, NTC_ISLN: 1, ntc_memtab: 1, ntc_v_free: 1, ntc_v_start: 1, ntc_v_stamp: 1, ntc_v_romen: 1, ntc_v_rom: 1, ntc_v_romold: 1, ntc_rx_cur: 1, ntc_rx_bc: 1 };
+		objDefined = { NTC_M3: 1, NTC_PGFIX: 1, ntc_pgfix: 1, NTC_ROMDATA: 1, NTC_ROMBSS: 1, NTC_STRMAX: 1, NTC_MEMBANKS: 1, NTC_WINHOLE: 1, NTC_WINPAGED: 1, NTC_INTS: 1, ntc_end: 1, NTC_BUFSIZE: 1, NTC_PLATRSV: 1, NTC_ISLN: 1, ntc_memtab: 1, ntc_v_free: 1, ntc_v_start: 1, ntc_v_stamp: 1, ntc_v_romen: 1, ntc_v_rom: 1, ntc_v_romold: 1, ntc_rx_cur: 1, ntc_rx_bc: 1 };
 		for (var intD = 0; intD < NTC_ROM_MAXSET; intD++) { objDefined['ntc_rx_s' + intD] = 1; }
 		arrSections.forEach(function(objSec_a)
 		{
@@ -17063,6 +17074,7 @@ function ntcRomAsm(strPlatform_a, strReg_a, objOpt_a)
 	arrOut.push('NTC_ROMLIB\tequ 1\t\t\t; this is the keyword ROM');
 	arrOut.push('NTC_BUFSIZE\tequ 2048\t\t; its buffer (ntc_buf)');
 	arrOut.push('NTC_PLATRSV\tequ 0');
+	arrOut.push('NTC_M3\t\tequ 0\t\t\t; (the ROM: no Mode 3)');
 	arrOut.push('NTC_ISLN\tequ 16\t\t; (the ROM serves up to 16 interrupt classes)');
 	arrOut.push('NTC_ROM_N\tequ ' + arrSyms.length + '\t\t\t; numbers in the index');
 	arrOut.push('NTC_ROM_COUNT\tequ ' + intRoms + '\t\t\t; ROMs in the set (' + ntcRomFile(strPlatform_a) + '.ROM' + ((intRoms > 1) ? ' ... ' + ntcRomFile(strPlatform_a) + intRoms + '.ROM' : '') + ')');

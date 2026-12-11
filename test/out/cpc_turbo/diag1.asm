@@ -12,6 +12,7 @@ NTC_STRMAX	equ 40		; the longest string (library buffers, temps)
 NTC_MEMBANKS	equ 64		; Option Memory: the most 64K banks the Memory class looks for
 NTC_ROMENABLE	equ 0		; Option RomEnable (cpcfw, cpcmin): the start code starts the ROMs
 NTC_ROMLIB	equ 0		; 1 = the library is the keyword ROM (Library: ROM; ntcRomAsm builds it)
+NTC_M3		equ 0		; <--- NEW (20261211-1)  1 = the program has Mode 3 (cpc, cpcfw): the platform's text routines look at ntc_m3v
 NTC_WINHOLE	equ 0		; 1 = the program is built round an Option Reserve range over the window #4000-#7FFF
 NTC_WINPAGED	equ 0		; 1 = page 0 code may sit under the window (Option Memory Paged, not Reserved): the Memory class never hands out page 1 (main RAM's own #4000-#7FFF) when the code reaches past #4000
 NTC_BUFSIZE	equ 2048		; the library's buffer (ntc_buf: FileSystem, Memory.Copy): Option Buffer
@@ -564,6 +565,10 @@ ntc_irqset:		db 0			; 1 = our interrupt handler is at #38
 ntc_irqold:		ds 3			; the 3 bytes it replaced
 ntc_irqhl:		dw 0			; handler scratch
 ntc_irqv:		dw 0			; interrupt classes' counting (ntc_isl_tick), 0 = none
+		IF NTC_M3
+ntc_m3v:		dw 0			; <--- NEW (20261211-1)  MODE 3: its roll (ntc_m3_roll), 0 = not in MODE 3
+ntc_m3off:		dw 0			; <--- NEW  the screen's offset (0 until MODE 3 rolls it)
+		ENDIF
 	IF NTC_ROMLIB
 ntc_uroff:		db 0			; (ROM) 1 = the upper ROM is off while the screen is read
 	ENDIF
@@ -626,8 +631,19 @@ ntc_pg_mul:
 			add a, c
 			djnz ntc_pg_mul		; A = column * bytes per char
 			ld c, a
+		IF NTC_M3				; <--- NEW (20261211-1)  a program with Mode 3: the screen's offset counts
+			ld b, 0
+			add hl, bc			; HL = row*80 + col*bpc
+			ld bc, (ntc_m3off)	; the screen's offset (MODE 3's roll moves it; 0 otherwise)
+			add hl, bc
+			ld a, h
+			and 7
+			or #C0
+			ld h, a				; HL = the place in screen memory
+		ELSE
 			ld b, #C0
 			add hl, bc			; HL = #C000 + row*80 + col*bpc
+		ENDIF
 			ld a, (ntc_sbpc)		; mode 1 (2 bytes a row) and 2 (1 byte): their own loops
 			cp 2
 			jr z, ntc_pg_m1
@@ -771,6 +787,10 @@ ntc_plat_mode:
 			ld a, 2
 ntc_md_ok:
 			ld (ntc_smode), a
+		IF NTC_M3
+			ld hl, 0				; <--- NEW (20261211-1)  out of MODE 3 (kw_mode3 sets it after this)
+			ld (ntc_m3v), hl		; <--- NEW
+		ENDIF
 			ld a, (ntc_sinit)
 			or a
 			jr nz, ntc_md_set
@@ -844,6 +864,14 @@ ntc_rg28:
 ntc_plat_scroll:
 			ld a, 24
 			ld (ntc_cury), a
+		IF NTC_M3
+			ld hl, (ntc_m3v)		; <--- NEW (20261211-1)  MODE 3: the hardware's roll
+			ld a, h					; <--- NEW
+			or l					; <--- NEW
+			jr z, ntc_sc_copy		; <--- NEW
+			jp (hl)					; <--- NEW
+ntc_sc_copy:						; <--- NEW
+		ENDIF
 			ld a, (ntc_nmode)		; normal mode: interrupts in during the long copy
 			or a
 			jr z, ntc_sc_open
@@ -936,6 +964,23 @@ ntc_cl_open:
 			jr z, ntc_cl_close
 			ld sp, (ntc_ip)
 ntc_cl_close:
+		IF NTC_M3
+			ld hl, (ntc_m3off)		; <--- NEW (20261211-1)  MODE 3 rolled the screen: its start back at #C000
+			ld a, h					; <--- NEW
+			or l					; <--- NEW
+			jr z, ntc_cl_home		; <--- NEW
+			ld hl, 0				; <--- NEW
+			ld (ntc_m3off), hl		; <--- NEW
+			ld bc, #BC0C			; <--- NEW  the CRTC's R12 = #30, R13 = 0
+			out (c), c				; <--- NEW
+			ld bc, #BD30			; <--- NEW
+			out (c), c				; <--- NEW
+			ld bc, #BC0D			; <--- NEW
+			out (c), c				; <--- NEW
+			ld bc, #BD00			; <--- NEW
+			out (c), c				; <--- NEW
+ntc_cl_home:						; <--- NEW
+		ENDIF
 			xor a
 			ld (ntc_wrapped), a
 			ld (ntc_curx), a

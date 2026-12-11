@@ -29,7 +29,7 @@ FW = {0xBB06: 'km_wait', 0xBB09: 'km_read', 0xBB0C: 'km_char_return', 0xBB5A: 't
       0xBBAB: 'txt_set_m_table', 0xBC0B: 'scr_get_location', 0xBC4D: 'scr_hw_roll',
       0xB900: 'kl_u_rom_enable', 0xB903: 'kl_u_rom_disable', 0xB90F: 'kl_rom_select', 0xB918: 'kl_rom_deselect'}
 # the stand-ins' out (n), a - the PC after each (the firmware entries', RST 3's, the interrupt stub's)
-STANDPC = set(a + 2 for a in FW) | {0x1A, 0xBF86, 0xBF8B, 0xBC34, 0xBC3A, 0xBC0A}
+STANDPC = set(a + 2 for a in FW) | {0x1A, 0xBF86, 0xBF8B, 0xBC34, 0xBC3A, 0xBC0A, 0xBC07, 0xBB7A}
 # Library: ROM (cpcfw): the keyword ROM's image in upper ROM slot XSLOT - at #C000 while selected
 XSLOT = 6
 def load_xroms():
@@ -409,6 +409,7 @@ class Host:
             m.set_memory_block(0xBFE0, bytes([0xED, 0x56, 0xC3, org & 255, org >> 8])); m.pc = 0xBFE0
             if platform == 'cpcfw':
                 s.scr.immediate = True; s.scr.mem = m; s.scr.clear()
+                m.alt_bc = 0x7F8D                # the firmware's own: B' = #7F, C' = the ROM / mode byte (mode 1, both ROMs off)
                 for i, a in enumerate(sorted(FW)):
                     m.set_memory_block(a, bytes([0xD3, 0xA0 + i, 0xC9]))
                 s.fwport = {0xA0 + i: FW[a] for i, a in enumerate(sorted(FW))}
@@ -416,6 +417,8 @@ class Host:
                 # SCR SET INK / SCR SET BORDER: noted for NTC_SHOT (out (#D8) / (#D9): the table is full)
                 m.set_memory_block(0xBC32, bytes([0xD3, 0xD8, 0xC9])); m.set_memory_block(0xBC38, bytes([0xD3, 0xD9, 0xC9]))
                 m.set_memory_block(0xBC08, bytes([0xD3, 0xDA, 0xC9]))   # SCR SET BASE: out (#DA), a (A = the screen's high byte)
+                # (MODE 3) SCR SET OFFSET: out (#DB), a (HL = the offset); TXT GET CURSOR: out (#D7), a
+                m.set_memory_block(0xBC05, bytes([0xD3, 0xDB, 0xC9])); m.set_memory_block(0xBB78, bytes([0xD3, 0xD7, 0xC9]))
                 m.set_memory_block(0xB90C, bytes([0xC9]))   # KL ROM RESTORE: nothing to put back here (no stand-in: 32 ports at most)
                 m.set_memory_block(0xBB54, bytes([0xC9, 0, 0, 0xC9]))   # TXT VDU ENABLE / DISABLE: nothing (this screen shows Print anyway)
                 # KM SET DELAY / KM GET DELAY (#BB3F / #BB42): the delays kept at #BFD8 (start 30, repeat 2)
@@ -473,6 +476,19 @@ class Host:
                 # is at #C000 (a task's bank there is written as it is)
                 if s.ram.view[3] == ('m', 3): s.m.mark_addrs(0xC000, 0x4000, s.m.WRITE_MARK)
                 else: s.m.unmark_addrs(0xC000, 0x4000, s.m.WRITE_MARK)
+            return
+        if s.p == 'cpcfw' and (port >> 8) == 0x7F and (val & 0xC0) == 0x80 and m.pc not in STANDPC:
+            # the gate array's ROM / mode register (MODE 3 copies the firmware's matrices): while the
+            # lower ROM is on, #3800-#3FFF reads as its character matrices - here each one's first
+            # byte is the character's code (what Screen.text reads back), the rest 0. Writes went to
+            # the RAM under it: what differs from the stand-in when the ROM goes off is kept.
+            LR = bytes(sum(([c] + [0] * 7 for c in range(256)), []))
+            on = not (val & 4)
+            if on and not getattr(s, 'lowon', False):
+                s.lowram = bytes(m.memory[0x3800:0x4000]); m.set_memory_block(0x3800, LR); s.lowon = True
+            elif not on and getattr(s, 'lowon', False):
+                cur = bytes(m.memory[0x3800:0x4000])
+                m.set_memory_block(0x3800, bytes(cur[i] if cur[i] != LR[i] else s.lowram[i] for i in range(0x800))); s.lowon = False
             return
         if s.p == 'cpcfw' and (port >> 8) in (0xBC, 0xBD) and m.pc not in STANDPC:
             # the CRTC (CyborgOS's screen modes and hardware scroll): register select, write -
@@ -540,6 +556,13 @@ class Host:
             m.sp = sp + 2
         elif s.p == 'cpcfw' and lo == 0xDA and m.pc == 0xBC0A:
             s.scr.fwbase = (m.a & 0xC0) << 8; s.scr.crtc[12] = (s.scr.crtc[12] & 0xCF) | ((m.a >> 2) & 0x30)   # SCR SET BASE
+        elif s.p == 'cpcfw' and lo == 0xDB and m.pc == 0xBC07:
+            # SCR SET OFFSET (MODE 3's roll): the screen starts there; a row on is the text a row up
+            new = m.hl & 0x7FE
+            if new == ((s.scr.off + 80) & 0x7FF): s.scr.cells.pop(0); s.scr.cells.append([' '] * 80)
+            s.scr.off = new
+        elif s.p == 'cpcfw' and lo == 0xD7 and m.pc == 0xBB7A:
+            m.h = s.scr.x + 1; m.l = s.scr.y + 1       # TXT GET CURSOR
         elif s.p == 'cpcfw' and lo in (0xD8, 0xD9) and m.pc in (0xBC34, 0xBC3A):
             # SCR SET INK (A = the ink, B its first colour) / SCR SET BORDER (B): inks 0, 1, the border
             if not hasattr(s, 'inks'): s.inks = [255, 255, 255]

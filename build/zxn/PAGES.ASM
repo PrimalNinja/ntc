@@ -17,6 +17,7 @@ NTC_STRMAX	equ 40		; the longest string (library buffers, temps)
 NTC_MEMBANKS	equ 64		; Option Memory: the most 64K banks the Memory class looks for
 NTC_ROMENABLE	equ 0		; Option RomEnable (cpcfw, cpcmin): the start code starts the ROMs
 NTC_ROMLIB	equ 0		; 1 = the library is the keyword ROM (Library: ROM; ntcRomAsm builds it)
+NTC_M3		equ 0		; <--- NEW (20261211-1)  1 = the program has Mode 3 (cpc, cpcfw): the platform's text routines look at ntc_m3v
 NTC_WINHOLE	equ 1		; 1 = the program is built round an Option Reserve range over the window #4000-#7FFF
 NTC_WINPAGED	equ 1		; 1 = page 0 code may sit under the window (Option Memory Paged, not Reserved): the Memory class never hands out page 1 (main RAM's own #4000-#7FFF) when the code reaches past #4000
 NTC_BUFSIZE	equ 2048		; the library's buffer (ntc_buf: FileSystem, Memory.Copy): Option Buffer
@@ -6418,4 +6419,4 @@ zxn_mmu:	db #50, 0, #51, 1, #52, 2, #54, 4, #55, 5, #56, 10, #57, 11
 			SAVENEX BANK 5, 2, 0, 1, 20, 21, 22, 23
 			SAVENEX CLOSE
 
-NTC_STAMP	equ #1245		; the build stamp: the first word of every page file
+NTC_STAMP	equ #ABE5		; the build stamp: the first word of every page file

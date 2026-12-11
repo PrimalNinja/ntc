@@ -64,6 +64,114 @@ ntc_cf_none:
 ntc_capres:		dw 0
 ntc_capname:	dw 0
 
+;## ntc_m3prim @unit @shared
+; ------------------------------------------------------------
+; (20261211-1) MODE 3's parts, for the real stack (call / ret): what Mode 3 on cpc and cpcfw
+; rolls the screen with, and what a program's own Z80 can draw fast mode 2 text with
+; (CyborgOS's console does). The method of BASIC5's mode3.asm.
+; ntc_m3_copy8 - DE = a character's 8 bytes, HL = its place in screen memory: written, one
+;                under the other (the next screen line is #800 on). BC kept.
+; ntc_m3_blank - HL = a text row's place (its top line), B = its bytes (1-80): its 8 screen
+;                lines blanked; a row may cross the screen memory's end. HL kept.
+; ntc_m3_crtc  - HL = the screen's offset in bytes (0-#7FF, even): the CRTC's R12 / R13 (the
+;                hardware's roll; the screen at #C000). HL kept.
+; ------------------------------------------------------------
+ntc_m3_copy8:
+		DUP 7
+			ld a, (de)
+			ld (hl), a
+			inc de
+			ld a, h
+			add a, 8
+			ld h, a
+		EDUP
+			ld a, (de)
+			ld (hl), a
+			ret
+ntc_m3_blank:
+			push hl
+			ld c, 8
+ntc_m3b_line:
+			push hl
+			push bc
+			ld a, h					; a line that doesn't cross the screen memory's end: 8 bytes a go
+			and 7
+			cp 7
+			jr nz, ntc_m3b_run
+			ld a, l
+			dec a
+			add a, b
+			jr nc, ntc_m3b_run
+ntc_m3b_byte:
+			ld (hl), 0
+			inc l
+			jr nz, ntc_m3b_same
+			inc h
+			ld a, h
+			and 7
+			jr nz, ntc_m3b_same
+			ld a, h
+			sub 8
+			ld h, a
+ntc_m3b_same:
+			djnz ntc_m3b_byte
+			jr ntc_m3b_next
+ntc_m3b_run:
+			ld a, b
+			and 7
+			ld c, a					; C = the odd bytes
+			ld a, b
+			rrca
+			rrca
+			rrca
+			and 31
+			ld b, a					; B = the runs of 8
+			xor a
+			inc b
+			jr ntc_m3b_8in
+ntc_m3b_8:
+		DUP 8
+			ld (hl), a
+			inc hl
+		EDUP
+ntc_m3b_8in:
+			djnz ntc_m3b_8
+			inc c
+			jr ntc_m3b_1in
+ntc_m3b_1:
+			ld (hl), a
+			inc hl
+ntc_m3b_1in:
+			dec c
+			jr nz, ntc_m3b_1
+ntc_m3b_next:
+			pop bc
+			pop hl
+			ld a, h
+			add a, 8
+			ld h, a
+			dec c
+			jr nz, ntc_m3b_line
+			pop hl
+			ret
+ntc_m3_crtc:
+			push hl
+			srl h					; the CRTC counts in words
+			rr l
+			ld a, h
+			and 3
+			or #30
+			ld bc, #BC0C
+			out (c), c
+			inc b
+			out (c), a
+			ld bc, #BC0D
+			out (c), c
+			inc b
+			out (c), l
+			pop hl
+			ret
+
 ;## ntc_buf2k
 ; ntc_buf - a buffer shared by the classes that need one: FileSystem's
 ; CAS IN / OUT OPEN buffer (CPC firmware: 2K) and Memory.Copy's page to page

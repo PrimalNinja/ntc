@@ -176,6 +176,10 @@ class CPC:
             if (val&0xC0)==0x80: s.lowrom(not (val&4)); s.uon = not (val&8); s.umap()
             elif (val&0xC0)==0xC0: s.ga.pop(); s.ramset(val,hi)
         elif hi==0xf6: s.line=val&15
+        elif hi==0xbc: s.crsel=val&31                 # the CRTC: register select, write (MODE 3's roll: R12 / R13)
+        elif hi==0xbd:
+            if not hasattr(s,'crtc'): s.crtc=[0]*32
+            s.crtc[getattr(s,'crsel',0)]=val
         elif hi==0xdf: s.romsel=val; s.umap()      # the upper ROM's slot (a keyword ROM set's far calls)
     def fwcall(s,lo):
         import ntcrun
@@ -253,13 +257,14 @@ class CPC:
         else: mem[0xC000:0x10000]=s.ram.main_page(3)                                     # the CRTC shows main RAM
         mode=s.syms and s.m.memory[s.syms['ntc_smode']]
         bpc,cols={0:(4,20),1:(2,40),2:(1,80)}[mode]
+        cr=getattr(s,'crtc',None); off=((((cr[12]&3)<<8)|cr[13])*2) if cr else 0     # the screen's start (MODE 3 rolls it)
         out=[]
         for r in range(25):
             line=''
             for c in range(cols):
                 pat=[]
                 for y in range(8):
-                    a=0xC000+r*80+c*bpc+y*0x800; v=0
+                    a=0xC000+((off+r*80+c*bpc)&0x7FF)+y*0x800; v=0
                     for k in range(bpc):
                         b=mem[a+k]
                         if bpc==1: v=b

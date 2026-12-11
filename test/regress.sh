@@ -1225,6 +1225,13 @@ if [ -z "$NTC_FAST" ] && [ -f ../../cyborgos/src/bas/cyborgosc2/apps/pluto/Zc.cl
   cp pluto_t.bas t/; cp ../../cyborgos/src/bas/cyborgosc2/apps/pluto/Zc.cls t/
   check "Pluto engine" "^PLUTO bad 0" "$(NTC_LIMIT=400000 timeout 1500 python3 ntcrun.py t/pluto_t.bas '' t/Zc.cls --platform=cpm --turbo 2>&1)"
 fi
+# (20261211-1) Mode 3, the fast text mode (cpc, cpcfw): the screen is the same as Mode 2's - test/mode3/Main.bas
+for pl in cpc cpcfw; do for m in --turbo ""; do for ty in 'Julxx\x7f\x7fian\n' 'cls\n'; do
+  mkdir -p t/m3; cp mode3/Main.bas t/m3/Main.bas; sed 's/^Mode 3/Mode 2/' mode3/Main.bas > t/m3/Two.bas
+  o3=$(timeout 300 python3 ntcrun.py t/m3/Main.bas "$ty" --platform=$pl $m 2>&1 | grep -v "^--- halted")
+  o2=$(timeout 300 python3 ntcrun.py t/m3/Two.bas "$ty" --platform=$pl $m 2>&1 | grep -v "^--- halted")
+  if [ -n "$o3" ] && [ "$o3" == "$o2" ] && echo "$o3" | grep -q "^end" && grep -q "^kw_mode3:" t/m3/Main.sym && ! grep -q "^kw_mode3:" t/m3/Two.sym; then echo "ok   Mode 3 = Mode 2's screen: $pl ${m:-normal} ${ty%%\\*}"; else echo "FAIL Mode 3 = Mode 2's screen: $pl ${m:-normal} ${ty%%\\*}"; echo "$o3" | tail -4; fail=1; fi
+done; done; done
 # compiler bugs fixed: each test/compare program runs (compare.js compiles them too)
 cp compare/bytearr.bas t/; check "byte array parameter in a Long" "^1234 ABCD" "$(timeout 200 python3 ntcrun.py t/bytearr.bas 2>&1)"
 for f in ../src/js/ntc_parser.js ../src/js/ntc_compiler.js ../src/js/ntc_flavour_js.js ../src/js/ntc_flavour_loco.js ../src/js/ntc_flavour_natural.js ../src/js/ntc_gui.js ../src/js/ntc_lib.js ../src/js/ntc_examples.js; do

@@ -37,6 +37,37 @@ Packaging rule (what goes in the archive) - READ THIS BEFORE ZIPPING
 History (newest first)
 ======================
 
+20261211-1
+----------
+Mode 3: fast text output on the Amstrad CPC (cpc, cpcfw). Mode 2's screen as a text mode, by the
+method of BASIC5's mode3.asm (the row table, the screen's offset, a character's 8 bytes written
+one under the other, the hardware's roll with no wait for the flyback).
+- The statement is Mode 3, the number written out: the compiler gives it its own keyword
+  (kw_mode3) and sets NTC_M3, so only a program with Mode 3 in it carries the code. A program
+  without it assembles to the same bytes as in 20261210-1 (checked: SIEVE and GUIDE, cpc and
+  cpcfw). A variable holding 3 still gives mode 2.
+- cpcfw (src/asm/ntc_plat_cpcfw.asm): the characters 32-127 go straight into screen memory from
+  a copy of the firmware's matrices (768 bytes, copied from the lower ROM when Mode 3 runs: the
+  copy routine runs at #C000, as cpc's does); the roll is SCR SET OFFSET and the new bottom row
+  blanked; the firmware's interrupts get in after each character. Characters from 128 and the
+  control codes (with their parameters) go to the firmware at this cursor, and after a control
+  code the cursor and the offset are read back. At the end the firmware's cursor is put where
+  the text got to. About 1.5K in all.
+- cpc (src/asm/ntc_plat_cpc.asm): the roll by the CRTC's R12 / R13 in place of the 16K copy;
+  Cls and Mode put the screen's start back at #C000.
+- src/asm/ntc_lib_cpc.asm: ntc_m3prim - ntc_m3_copy8, ntc_m3_blank, ntc_m3_crtc, for the real
+  stack: the rolls use them, and a program's own Z80 can (CyborgOS's console does).
+- Of the two listings given: mode3.asm's method is the one used (a screen that rolls needs the
+  offset and the row table). The second (PrintChar / PrintString at a fixed #C000, row * 80 by
+  shifts, no roll) fits a screen that never rolls; nothing of it is in here.
+- test: test/mode3/Main.bas, run by regress.sh as Mode 3 and as Mode 2 on cpc and cpcfw, turbo
+  and normal, two inputs: the screens must be the same (8 tests). ntcrun.py: the gate array's
+  ROM / mode register (the lower ROM's matrices), SCR SET OFFSET, TXT GET CURSOR, C' = #8D;
+  cpcrun.py: the CRTC's R12 / R13 when the screen is read.
+- Timings in the harness (T states, test/mode3 with 140 lines): cpc 52.4M in Mode 2, 6.7M in
+  Mode 3. cpcfw can't be timed there: the firmware is a stand-in that costs nothing.
+- docs: userguide.md (Mode), test/README.md.
+
 20261210-1
 ----------
 The CPC's models put right: cpc keeps no firmware, cpcfw's ceiling is #A000, cpcmin is retired.

@@ -12,6 +12,7 @@ NTC_STRMAX	equ 160		; the longest string (library buffers, temps)
 NTC_MEMBANKS	equ 64		; Option Memory: the most 64K banks the Memory class looks for
 NTC_ROMENABLE	equ 0		; Option RomEnable (cpcfw, cpcmin): the start code starts the ROMs
 NTC_ROMLIB	equ 0		; 1 = the library is the keyword ROM (Library: ROM; ntcRomAsm builds it)
+NTC_M3		equ 0		; <--- NEW (20261211-1)  1 = the program has Mode 3 (cpc, cpcfw): the platform's text routines look at ntc_m3v
 NTC_WINHOLE	equ 0		; 1 = the program is built round an Option Reserve range over the window #4000-#7FFF
 NTC_WINPAGED	equ 0		; 1 = page 0 code may sit under the window (Option Memory Paged, not Reserved): the Memory class never hands out page 1 (main RAM's own #4000-#7FFF) when the code reaches past #4000
 NTC_BUFSIZE	equ 2048		; the library's buffer (ntc_buf: FileSystem, Memory.Copy): Option Buffer
@@ -3172,6 +3173,9 @@ ntc_fwwrap:		db 0			; 1 = the last character made the firmware wrap
 ntc_irqset:		db 0			; 1 = the firmware's fast ticker calls ntc_fwevt
 ntc_irqv:		dw 0			; interrupt classes' counting (ntc_isl_tick), 0 = none
 ntc_irqix:		dw 0
+		IF NTC_M3
+ntc_m3v:		dw 0			; <--- NEW (20261211-1)  MODE 3 (fast text): its jump table, 0 = not in MODE 3
+		ENDIF
 ; (20261210-1) the ceiling is #A000, it was #A600: room for a couple more background ROMs than AMSDOS
 ; without the top having to move (it still moves lower by itself when the ROMs take more: the start code)
 NTC_FWTOP	equ #A000		; the top of free RAM as built
@@ -3205,6 +3209,16 @@ ntc_fwjp:
 ; the last column, so only the column is counted here; a new line straight after
 ; that wrap is left out (it would leave an empty line)
 ntc_plat_putc:
+		IF NTC_M3
+			ld e, a					; <--- NEW (20261211-1)  MODE 3: its own putc (the table's first entry)
+			ld hl, (ntc_m3v)		; <--- NEW
+			ld a, h					; <--- NEW
+			or l					; <--- NEW
+			ld a, e					; <--- NEW
+			jr z, ntc_pc_slow		; <--- NEW
+			jp (hl)					; <--- NEW
+ntc_pc_slow:						; <--- NEW
+		ENDIF
 			ld iy, #BB5A			; TXT OUTPUT
 			ld (ntc_pclink), ix
 			ld ix, ntc_pc_back
@@ -3229,6 +3243,17 @@ ntc_pc_done:
 
 ; ntc_plat_newline - CR LF (the firmware scrolls); nothing straight after a wrap
 ntc_plat_newline:
+		IF NTC_M3
+			ld hl, (ntc_m3v)		; <--- NEW (20261211-1)  MODE 3: its own new line (the table's second entry)
+			ld a, h					; <--- NEW
+			or l					; <--- NEW
+			jr z, ntc_nl_slow		; <--- NEW
+			inc hl					; <--- NEW
+			inc hl					; <--- NEW
+			inc hl					; <--- NEW
+			jp (hl)					; <--- NEW
+ntc_nl_slow:						; <--- NEW
+		ENDIF
 			ld a, (ntc_fwwrap)
 			or a
 			jr z, ntc_nl_go
@@ -3276,6 +3301,10 @@ ntc_md_ok:
 			jr z, ntc_md_set
 			ld b, 80
 ntc_md_set:
+		IF NTC_M3
+			ld hl, 0				; <--- NEW (20261211-1)  out of MODE 3 (kw_mode3 sets it after this)
+			ld (ntc_m3v), hl		; <--- NEW
+		ENDIF
 			ld (ntc_smode), a
 			ld c, a
 			ld a, b
@@ -3298,6 +3327,27 @@ ntc_plat_ticks:
 ntc_plat_exit:
 			ld bc, #7FC0		; RAM setting back to plain (a Memory page may be in #4000)
 			out (c), c
+		IF NTC_M3
+			ld hl, (ntc_m3v)	; <--- NEW (20261211-1)  MODE 3: the firmware's cursor put where the text got to
+			ld a, h				; <--- NEW                (what the firmware prints next follows it)
+			or l				; <--- NEW
+			jr z, ntc_ex_m3n	; <--- NEW
+			ld hl, 0			; <--- NEW
+			ld (ntc_m3v), hl	; <--- NEW
+			ld (ntc_irqix), ix	; <--- NEW
+			ld a, (ntc_curx)	; <--- NEW
+			inc a				; <--- NEW
+			ld h, a				; <--- NEW
+			ld a, (ntc_cury)	; <--- NEW
+			inc a				; <--- NEW
+			ld l, a				; <--- NEW
+			ld iy, #BB75		; <--- NEW  TXT SET CURSOR
+			ld ix, ntc_ex_m3b	; <--- NEW
+			jp ntc_fwcall		; <--- NEW
+ntc_ex_m3b:						; <--- NEW
+			ld ix, (ntc_irqix)	; <--- NEW
+ntc_ex_m3n:						; <--- NEW
+		ENDIF
 			ld a, (ntc_irqset)	; the fast ticker out of the firmware's list
 			or a
 			jr z, ntc_ex_done
