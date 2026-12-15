@@ -1,14 +1,25 @@
 # NATIVE86
 
 8086 code run natively on a Z80, by the RET-walk in docs/DESIGN.md: the 8086 program's bytes are
-doubled into 16-bit words (the byte as the high byte, &00 as the low), Z80 SP walks them, and each
-RET lands on page &NN00, the handler for 8086 opcode NN. No fetch and no decode: the opcode is the
-handler's address. Built for the Amstrad CPC (an expansion of 512K or more) and the ZX Spectrum
+doubled into 16-bit words, Z80 SP walks them, and each RET lands in the handler for that 8086
+opcode. No fetch and no decode: an opcode's word is its handler's address, every other byte's word
+has the byte as its high byte (since 2026-12-12: before, an opcode's word was &NN00 and a stub at
+every page jumped to the handler). Built for the Amstrad CPC (an expansion of 512K or more) and the ZX Spectrum
 Next. The vCPC has the CPC's memory model (its gate array banking up to 4MB), so it runs the CPC
 build; its text output there needs the vCPC terminal's call in place of drawing on the CPC's
 screen (docs/PHASE1.md, 5).
 
 (c) 2026 Cyborg Unicorn Pty Ltd
+
+## CyborgOS: N86.CYB (2026-12-11)
+
+A third build: one engine as a CyborgOS program, `N86 PROG.COM`, that loads an 8086 .COM from
+a CyborgOS drive, lays its image out itself as the program runs, and maps its DOS calls onto
+CyborgOS's BDOS (the console, files by handle and by FCB). It runs MS-DOS 1.25's own EDLIN,
+COMP and DEBUG. `node tools/mk86.js --cyb` builds build/cyb/N86.CYB; `sh tools/testcyb.sh`
+tests it. Since 2026-12-12 its image is the .COM doubled at a fixed place (IP's word at the
+image + 2 x IP), so there is no map: a .COM of up to about 14K runs in the slot's one 64K. All
+of it: docs/CYBORGOS.md. The rest of this page is the CPC and Next builds.
 
 ## What it runs
 
@@ -38,7 +49,7 @@ the next instruction takes effect at once.
     node tools/mk86.js prog.com [--name=NAME] [--cpc] [--next] [--smc]
 
 makes build/name/NAME.DSK (CPC) and build/name/NAME.NEX (Next); with --smc, build/name_smc. Needs
-sjasmplus (the path is at the top of tools/mk86.js) and node; nasm for the tests.
+sjasmplus (SJASMPLUS names it, else the path at the top of tools/mk86.js) and node; nasm for the tests.
 
 - CPC: `RUN"NAME` on a CPC with 576K or more (or the vCPC). The disc's N86BOOT.BIN puts the code in
   expansion bank 0 for now, the program's segment in bank 1 (linear &10000 on), the map in bank
@@ -50,13 +61,15 @@ sjasmplus (the path is at the top of tools/mk86.js) and node; nasm for the tests
 
 - **The code**: 64K less the data window. CPC: main RAM's &0000-&3FFF and &8000-&FFFF (the screen
   is main RAM's &4000, shown by the CRTC while the window covers it for the Z80); Next: pages
-  32-39 in slots 0-7, slot 2 the window. Every page &NN00 starts with a 3-byte stub, JP to opcode
-  NN's handler. The engine (src/n86.asm, about 7K) is in blocks of up to 253 bytes that
-  tools/mk86.js packs round the stubs. The doubled image fills what is left: CPC about 38K of
-  words, Next about 46K (about 19K / 23K of 8086 code).
-- **Pages with no stub**: &0F (the 8086 registers and the engine's variables), &D8-&DF (the font,
-  io, the ModR/M tables), &F1 (the shadow return stack), and the window's (CPC &40-&7F, Next
-  &40-&5F): those opcodes' words in the image are their handlers' addresses.
+  32-39 in slots 0-7, slot 2 the window. No stubs (since 2026-12-12): an opcode's word in the
+  image is its handler's address, put there by tools/mk86.js. The engine (src/n86.asm, about 7K)
+  is in blocks of up to 256 bytes that tools/mk86.js packs into the pages. The doubled image
+  fills what is left: CPC about 38K of words, Next about 46K (about 19K / 23K of 8086 code).
+- **Fixed pages** (no code, no image): &0F (the 8086 registers and the engine's variables),
+  &D8-&DF (the font, io, the ModR/M tables), &F1 (the shadow return stack), &F2-&F3 (HTAB: every
+  opcode's handler, which the SMC build patches a changed opcode's word from), &F4 (256 NOPs that
+  run on to JP h_bad at &F500: an opcode with no handler has the word &F4NN, so the message can
+  name it), and the window's (CPC &40-&7F, Next &40-&5F).
 - **The data aperture** is 1:1: seg x 16 + offset, over 16K blocks (CPC) / 8K pages (Next) of the
   expansion RAM, in the window at &4000. The window stays on the block last used: an access in the
   same segment and block as the last is a compare and a load or store, nothing else (no linear
@@ -121,10 +134,14 @@ itself in the Next model (--boot).
 
 | test   | CPC 4MHz no-SMC | CPC SMC | Next 28MHz no-SMC | Next SMC |
 |--------|-----------------|---------|-------------------|----------|
-| kernel | 12,619          | 11,358  | 98,311            | 87,625   |
-| sieve  | 13,346          | 10,494  | 101,884           | 78,620   |
-| calls  | 11,003          | 7,351   | 83,912            | 56,615   |
-| arith  | 5,989           | 3,903   | 45,856            | 29,510   |
+| kernel | 12,619          | 11,358  | 102,975           | 92,207   |
+| sieve  | 13,346          | 10,494  | 103,965           | 81,521   |
+| calls  | 11,003          | 7,351   | 85,438            | 57,305   |
+| arith  | 5,989           | 3,903   | 46,499            | 29,837   |
+
+The Next columns are as of 2026-12-12 (no stubs: RET lands in the handler, not on a JP to it;
+before: 98,311 / 87,625, 101,884 / 78,620, 83,912 / 56,615, 45,856 / 29,510). The CPC columns are
+from before that and were not measured again.
 
 The CPC columns have each instruction's T-states rounded up to 4 (the CPC's memory timing). At
 the vCPC's 2000MHz the CPC build gives several million a second.
@@ -138,6 +155,9 @@ steps in docs/PHASE1.md.
 - src/n86.asm: the engine (the code); src/n86boot.asm: the CPC's boot; src/n86nex.asm: the NEX's
   loader
 - tools/mk86.js: the builder; tools/x86dec.js: 8086 lengths and flow; tools/mkdsk.js: CPC discs
+- tools/runcyb.py, testcyb.sh: CyborgOS's N86 on a model of a slot, its tests; test/cybdos.asm,
+  test/cyb (the texts wanted), test/msdos (MS-DOS 1.25's EDLIN, COMP, DEBUG: Microsoft's, MIT)
+- discs/cyborgos/N86.CYB: N86 as built
 - tools/run86.py, ref86.py, cmp86.py, tdiff86.py, test86.sh, dbg86.sh: the tests;
   tools/cpcrun.py: Caprice32 runs
 - test/: the tests (nasm); assets/font.bin: the CPC's font (also used on the Next)

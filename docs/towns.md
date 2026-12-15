@@ -126,13 +126,21 @@ Classes: `StdIO` and `System` (`lib/towns/`), and the games' classes below.
 |---|---|
 | `Keys` | `Down(key)`: True while the key is held (`Keys.KeyQ`, `KeyLeft`, `KeySpace` ...: the same names as on the Next). `Joystick(n)`: the pad in port n + 1 as `JoyUp`, `JoyDown`, `JoyLeft`, `JoyRight`, `JoyFire1` (A), `JoyFire2` (B), `JoyRun`, `JoySelect` |
 | `Memory` | `Alloc(bytes&)`, `Free()`, `AllocHigh(bytes&)`, `FreeHigh()`: Long addresses, 0 when there is not that much |
-| `Vdp` | the screen: 256 x 240, two layers of 32768 colours (15 kHz, the Marty's TV). `Init`. Sprites: `Sat()` (the table's address: 128 x 4 words, as the hardware's), `HideAll`, `Update`, `Pcg addr&, first, n` (patterns, 128 bytes each), `Colors addr&, first, n` (palettes of 16). The backdrop: `Load pic&, pal&` (256 x 192, a byte a pixel), `Bands a, b, c, d` (the scroll of four bands: lines 0, 56, 112, 152), `Blit` (the bands that moved, drawn), `Dirty`, `Buffer()` (the backdrop's copy, to draw on), `BgColour(k)`, `GFill y, n, c`, `Pic4 pic&, pal&` (a 256 x 240 picture in 16 colours). Words: `Font addr&, colours&`, `Text cx, cy, s$, c, shadow`, `TFill cx, cy, w, h`. `IsSX()`, `WaveRam()` `GPixel(x, y)` / `GPlot x, y, c`: a dot of the back layer read / set (a 15 bit colour; 20261126-6 - the `Graphics` class draws its lines with them) |
-| `Pcm` | the RF5C68: `Init data&` (songs made by `tools/adpcm/okiadpcm.js --target=towns`), `Have(n)`, `Play n, loop`, `Quiet`, `Update` (once a frame: the music decoded on), `Voice k, step, loudness`, `Gate k, on` (channels 1-3 a square wave, 4 noise) |
+| `Vdp` | the screen: 256 x 240, two layers of 32768 colours (15 kHz, the Marty's TV). `Init`. Sprites: `Sat()` (the table's address: 4 words a sprite, as the hardware's), `Sprites n` (how many sprites the table has, 1-1024: all the hardware has; 128 until it is called; call it after `Init`), `Count()`, `Sprite n, x, y, p, c` (entry n written: x, y, the pattern word, the palette word), `HideAll`, `Update`, `Pcg addr&, first, n` (patterns, 128 bytes each), `Colors addr&, first, n` (palettes of 16). The backdrop: `Load pic&, pal&` (256 x 192, a byte a pixel), `Bands a, b, c, d` (the scroll of four bands: lines 0, 56, 112, 152, or the lines `BackLines t1, t2, t3` gives), `Blit` (the bands that moved, drawn), `Dirty`, `Buffer()` (the backdrop's copy, to draw on), `BgColour(k)`, `GFill y, n, c`, `Pic4 pic&, pal&` (a 256 x 240 picture in 16 colours). Words: `Font addr&, colours&`, `Text cx, cy, s$, c, shadow`, `TFill cx, cy, w, h`. `IsSX()`, `WaveRam()` `GPixel(x, y)` / `GPlot x, y, c`: a dot of the back layer read / set (a 15 bit colour; 20261126-6 - the `Graphics` class draws its lines with them) |
+| `Pcm` | the RF5C68: `Init data&` (songs made by `tools/adpcm/okiadpcm.js --target=towns`), `Have(n)`, `Rate k` (the songs' rate, as `okiadpcm.js --pcmrate=k` made them: 2 7812.5 a second - the usual one - 3 10417, 4 15625, 5 20833; before `Play`), `Play n, loop`, `Quiet`, `Update` (once a frame: the music decoded on), `Voice k, step, loudness`, `Gate k, on` (channels 1-3 a square wave, 4 noise) |
 
 - The keyboard sends a key's press and its release; the platform follows them (one routine
   for `Inkey`, `Input` and `Keys`, so they can be mixed).
+- `Vdp.Sprites n`: the sprite controller draws n sprites every frame at 57 microseconds each,
+  so about 290 fit in a frame; with more, the sprites are shown a frame or two later. The
+  table's entry 0 is the hardware's entry 1024 - n (the later in front), so with 128 sprites
+  it is 896 as before. A table of more than 128 is 8K from `Memory` and sits above `$FFFF`:
+  write it with `Vdp.Sprite` or from `#asm` (`Sat()`), not with `Doke`; ask `Sat()` again after
+  `Sprites`.
 - `Vdp` takes 96K from `Memory` at `Init` for the backdrop's copy. The four bands are the
-  ones the Next's copper gives TIANLONG; a game with other bands draws on `Buffer()` itself.
+  ones the Next's copper gives TIANLONG (lines 0-55, 56-111, 112-151, 152-191) unless
+  `BackLines t1, t2, t3` gives the tops of bands 1, 2 and 3: any lines going up, 192 for a band
+  there is not (False back when they do not go up).
 - `Vdp` reads the machine's ID: the 386SX machines (the Marty, the UX) have the video and
   wave RAM at other addresses.
 

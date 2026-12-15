@@ -1394,6 +1394,10 @@ function ntcParse(arrFiles_a, objDefines_a)
 		{
 			record('option', { what: 'memory', value: trim(strText.substr(7)) });	// the Memory class's scheme: small, cpcexpansion [maxpages]
 		}
+		else if (left(strText, 'files '))
+		{
+			record('option', { what: 'files', value: trim(strText.substr(6)) });	// Option Files n: how many files FileSystem can have open at once   <--- NEW
+		}
 		else if (left(strText, 'buffer '))
 		{
 			record('option', { what: 'buffer', value: trim(strText.substr(7)) });	// the shared 2K buffer at a fixed address

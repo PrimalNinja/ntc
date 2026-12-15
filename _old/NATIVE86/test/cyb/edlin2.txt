@@ -1,0 +1,1 @@
+text: 'End of input file\r\n*L\r\n     1:*first line\r\n     2: second\r\n*2D\r\n*L\r\n     1: first line\r\n*E\r\n'

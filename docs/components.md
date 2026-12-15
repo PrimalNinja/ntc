@@ -72,7 +72,7 @@ not at the end, so the numbers in a section are not all in a row.
     - neogeo (and neocd): Vdp, Pad, Pcm, Psg, Fm, Cdda, Sound
     - towns: Vdp, Pcm
     - x68000: Vdp, Pcm, Opm
-    - amiga: Loader (see 55)
+    - amiga: Loader (see 55), MusicDisc (music streamed from music discs)
     - pcw16, ti83, ti89, trs80, system80: System only (drafts)
 
 ## 3D and hardware libraries
@@ -103,7 +103,7 @@ not at the end, so the numbers in a section are not all in a row.
       with a stand-in for the firmware)
     - ngbuild.js, ncdbuild.js, ngrun.py, ngregress.sh, ngbios.s, ngsys/ - the Neo Geo and Neo Geo CD
       (Geolith, NTC's stand-in BIOS)
-    - amigabuild.js, amigarun.py, amigaregress.sh - the Amiga (PUAE)
+    - amigabuild.js, amigarun.py, amigaregress.sh - the Amiga (PUAE); amimusic.js - a music disc for MusicDisc
     - epbuild.js, eprun.py, epregress.sh - the Enterprise 128 (ep128emu)
     - zealbuild.js, zealrun.js, zealregress.sh, zeal/ - the Zeal 8-bit Computer (the Zeal Native
       Emulator's headless build)

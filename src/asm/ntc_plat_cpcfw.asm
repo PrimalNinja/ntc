@@ -837,7 +837,8 @@ fs_six:			dw 0
 fs_siy:			dw 0
 fs_len:			dw 0
 fs_nostore:		db 0
-fs_hmode:		db 0			; 0 no file open, 1 reading, 2 writing (Open)
+fs_hmode:		db 0			; 0 no file open, 1 reading, 2 writing (Open); with Option Files 2
+							; in the program: bit 0 a file being read (handle 1), bit 1 one being written (handle 2)
 fs_init:		db 0			; 1 = checked: is AMSDOS running?
 fs_dos:			db 0			; 1 = a DOS is there (|DISC found)
 fs_devd:		db 0			; the device in use: 0 tape, 1 disc
@@ -851,6 +852,11 @@ fs_vols:		ds 145			; the volumes that worked, "A,C,M" (up to 16 of up to 8 lette
 fs_tmpn:		ds 9			; a volume name, capitals
 fs_rsxn:		ds 17			; a command name (last letter + #80), up to 16 letters
 fs_buf			equ ntc_buf		; the 2K buffer CAS IN OPEN / CAS OUT OPEN want (shared with Memory.Copy)
+			IFDEF NTC_FSHANDLES		; <--- NEW: a file read and a file written at once: the written one's own 2K
+fs_buf2:		ds 2048
+			ELSE
+fs_buf2			equ ntc_buf
+			ENDIF
 			ASSERT NTC_BUFSIZE >= 2048, "FileSystem needs the whole 2K buffer (Option Buffer's size)"
 			ASSERT ntc_free <= NTC_FWTOP, "FileSystem on cpcfw: the program and its arrays must end below #A000 (the firmware's and the ROMs' RAM is above)"
 
@@ -1290,7 +1296,11 @@ fs_nm_end:
 fs_load:
 			call fs_start
 			ld a, (fs_hmode)	; the buffer is the open file's
+			IFDEF NTC_FSHANDLES
+			and 1				; (only a file being read is in the way)
+			ELSE
 			or a
+			ENDIF
 			ld hl, FS_FAILED
 			jp nz, fs_err
 			call fs_name
@@ -1327,11 +1337,15 @@ fs_ld_read:
 fs_save:
 			call fs_start
 			ld a, (fs_hmode)	; the buffer is the open file's
+			IFDEF NTC_FSHANDLES
+			and 2				; (only a file being written is in the way)
+			ELSE
 			or a
+			ENDIF
 			ld hl, FS_FAILED
 			jp nz, fs_err
 			call fs_name
-			ld de, fs_buf
+			ld de, fs_buf2
 			call #BC8C			; CAS OUT OPEN
 			jr c, fs_sv_open
 			ld hl, FS_FAILED
@@ -1371,10 +1385,12 @@ fs_cap:			db 0
 ; Open(name, mode): 1, or a status. ForUpdate: NotSupported
 fs_open:
 			call fs_start
+			IFNDEF NTC_FSHANDLES
 			ld a, (fs_hmode)
 			or a
 			ld hl, FS_NOHANDLE
 			ret nz
+			ENDIF
 			ld hl, (fs_a2)
 			ld a, h
 			or a
@@ -1390,6 +1406,14 @@ fs_open:
 			jr c, fs_op_bad
 			jr nz, fs_op_out
 fs_op_in:
+			IFDEF NTC_FSHANDLES
+			ld b, a
+			ld a, (fs_hmode)
+			and 1
+			ld hl, FS_NOHANDLE
+			ret nz				; a file is being read already
+			ld a, b
+			ENDIF
 			ld (fs_raw), a			; 4: raw (a #1A is data), 1: not
 			ld hl, fs_pend
 			ld (hl), 0
@@ -1402,15 +1426,30 @@ fs_op_in:
 			ld a, 1
 			jr fs_op_ok
 fs_op_out:
+			IFDEF NTC_FSHANDLES
+			ld a, (fs_hmode)
+			and 2
+			ld hl, FS_NOHANDLE
+			ret nz				; a file is being written already
+			ENDIF
 			call fs_name
-			ld de, fs_buf
+			ld de, fs_buf2
 			call #BC8C			; CAS OUT OPEN
 			ld hl, FS_FAILED
 			ret nc
 			ld a, 2
 fs_op_ok:
+			IFDEF NTC_FSHANDLES
+			ld l, a				; the handle: 1 the file read, 2 the file written
+			ld h, 0
+			ld b, a
+			ld a, (fs_hmode)
+			or b
+			ld (fs_hmode), a
+			ELSE
 			ld (fs_hmode), a
 			ld hl, 1
+			ENDIF
 			ret
 fs_op_bad:
 			ld hl, FS_BADMODE
@@ -1419,6 +1458,19 @@ fs_op_bad:
 ; fs_hchk - (fs_a1) must be handle 1 open for A (1 read, 2 write), else
 ; fs_err BadHandle
 fs_hchk:
+			IFDEF NTC_FSHANDLES
+			ld hl, (fs_a1)			; the handle is the mode (1 read, 2 written), and that file open
+			ld b, a
+			ld a, h
+			or a
+			jr nz, fs_hc_bad
+			ld a, l
+			cp b
+			jr nz, fs_hc_bad
+			ld a, (fs_hmode)
+			and b
+			ret nz
+			ELSE
 			ld hl, (fs_a1)
 			dec hl
 			ld b, a
@@ -1428,12 +1480,32 @@ fs_hchk:
 			ld a, (fs_hmode)
 			cp b
 			ret z
+			ENDIF
 fs_hc_bad:
 			ld hl, FS_BADHANDLE
 			jp fs_err
 
 ; Close(h): OK, or a status (Failed: the last of a written file didn't go)
 fs_closeh:
+			IFDEF NTC_FSHANDLES
+			ld hl, (fs_a1)
+			ld a, h
+			or a
+			jr nz, fs_hc_bad
+			ld a, l
+			cp 1
+			jr z, fs_cl_h
+			cp 2
+			jr nz, fs_hc_bad
+fs_cl_h:
+			ld b, a
+			ld a, (fs_hmode)
+			and b
+			jr z, fs_hc_bad
+			ld a, (fs_hmode)
+			xor b
+			ld (fs_hmode), a
+			ELSE
 			ld hl, (fs_a1)
 			dec hl
 			ld a, h
@@ -1445,6 +1517,7 @@ fs_closeh:
 			ld b, a
 			xor a
 			ld (fs_hmode), a
+			ENDIF
 			ld a, b
 			cp 1
 			jr nz, fs_cl_out
@@ -1587,8 +1660,13 @@ fs_eof:
 			or l
 			jr nz, fs_ef_yes
 			ld a, (fs_hmode)
+			IFDEF NTC_FSHANDLES
+			and 1
+			jr z, fs_ef_yes
+			ELSE
 			cp 1
 			jr nz, fs_ef_yes
+			ENDIF
 			call fs_inchar			; a byte read ahead (CAS TEST EOF at a #1A - a soft end
 			ld hl, -1			; of file - loses bytes: the #1A and more)
 			ret nc

@@ -4,7 +4,10 @@
 ' Fujitsu FM Towns (first written for TIANLONG). (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 '   Init data     the chip on, the wave RAM laid out, nothing playing. data: the songs' address
 '                 (a Long; in the high data: NTC_HIGHFILE), made by tools/towns/adpcm.js
-'   Have(n)       1 when song n (0-4) is there
+'   Have(n)       1 when song n (0 on: as many as the tool was given) is there
+'   Rate k        the songs' samples a second: 2 7812.5 (until Rate is called), 3 10417, 4 15625,
+'                 5 20833 (all the chip plays) - as tools/adpcm/okiadpcm.js --pcmrate=k made
+'                 them; for the next Play                                              <--- NEW
 '   Play n, lp    song n from its start; lp 1: round again at its end
 '   Quiet         the music stopped
 '   Update        once a frame: the music decoded on (see below)
@@ -24,6 +27,7 @@ Private mb As Long, wram As Long
 Private cur As Integer, lpf As Integer, chm As Integer
 Private src As Long, remain As Long, nib As Integer, pv As Integer, ix As Integer
 Private wpos As Integer, t0 As Integer, played As Long
+Private rk As Integer                       ' Rate's k (0: not said - 2)             <--- NEW
 
 ' the long at address a
 Private Function L(ByVal a As Long) As Long
@@ -223,6 +227,23 @@ Public Function Have(ByVal n As Integer) As Integer
     If L(mb + n * 8 + 4) <> 0 Then Have = 1 Else Have = 0
 End Function
 
+' Rate k: the songs' rate (2-5, see the top); the next Play uses it                    <--- NEW
+Public Sub Rate(ByVal k As Integer)
+    If k < 2 Then k = 2
+    If k > 5 Then k = 5
+    rk = k
+End Sub
+
+' the rate in eighths of the chip's own 20833: 3 (7812.5), 4, 6, 8                     <--- NEW
+Private Function Mul() As Integer
+    Select Case rk
+        Case 3: Mul = 4
+        Case 4: Mul = 6
+        Case 5: Mul = 8
+        Case Else: Mul = 3
+    End Select
+End Function
+
 Public Sub Play(ByVal n As Integer, ByVal lp As Integer)
     Quiet
     If Have(n) = 0 Then Exit Sub
@@ -236,7 +257,15 @@ Private Sub Start()
     src = mb + L(mb + cur * 8)
     remain = L(mb + cur * 8 + 4) * 2
     nib = 0 : pv = 0 : ix = 0 : wpos = 0
-    Decode LEAD
+    If rk Then                                  ' <--- NEW: Rate's step (256 an eighth), half a second ahead at it
+        Dim lngL As Long
+        Setup 0, 0, Mul() * 256, 200
+        lngL = Mul()
+        lngL = lngL * LEAD \ 3
+        Decode CInt(lngL)
+    Else
+        Decode LEAD
+    End If
     Gate 0, 1
     t0 = System.Ticks()
     played = 0
@@ -253,7 +282,9 @@ Public Sub Update()
     Dim lngT As Long, lngN As Long
     If cur < 0 Then Exit Sub
     lngT = (System.Ticks() - t0) And &HFFFF&
-    lngN = lngT * 130 + (lngT * 22217) \ 65536 - played
+    lngN = lngT * 130 + (lngT * 22217) \ 65536
+    If rk Then lngN = lngN * Mul() \ 3          ' <--- NEW: Rate's share of that
+    lngN = lngN - played
     If lngN > 3000 Then lngN = 3000
     If lngN > 0 Then
         Decode CInt(lngN)

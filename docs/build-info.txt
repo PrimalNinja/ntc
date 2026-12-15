@@ -37,6 +37,142 @@ Packaging rule (what goes in the archive) - READ THIS BEFORE ZIPPING
 History (newest first)
 ======================
 
+20261215-4
+----------
+The rest of the libraries' limits (Julian: the list of 20261215-3's "not changed").
+- Neo Geo, src/lib/neogeo/Vdp.cls: `Sprites n` - the sprite table has n entries, 1-312 (every
+  sprite the backdrop does not use; it was fixed at 128 and is 128 until Sprites is called, on
+  sprites 100-227 as before). Up to 128: sprites 228 - n to 227; more: sprites 69 to 68 + n.
+  `Count()`. `BackLines t1, t2, t3` - the backdrop's bands at any lines (they were fixed at 0,
+  56, 112, 152), 1 to 4 bands, 14 tiles down in all; tools/neogeo/ngtiles.js `--bands=t1,t2,t3`
+  cuts the picture for them. Without them both give what they gave.
+- FM Towns, src/lib/towns/Vdp.cls: `BackLines t1, t2, t3` - the backdrop's bands at any lines.
+  src/lib/towns/Pcm.cls: `Rate k` - the songs at 7812.5 (as before), 10417, 15625 or 20833
+  samples a second (the RF5C68's own rate; it was fixed at 7812.5).
+- X68000, src/lib/x68000/Vdp.cls: 32 raster splits (were 4). src/lib/x68000/Pcm.cls: `Rate k` -
+  the MSM6258's five rates, 3906 to 15625 (it was fixed at 7812.5); a song in up to 100 pieces
+  of the DMA, 6.5 MB (were 10: 167 seconds). Built (vasm) but not run: there is no X68000
+  emulator in the build box.
+- ZX Spectrum Next, src/lib/zxn/Stream.cls: `Rate hz` - the file's samples a second, 3432-32767
+  (it was fixed at 12324): the DMA's prescaler. The arithmetic and the place in Open checked;
+  not played (NTC's Next model has no esxDOS).
+- tools/adpcm/okiadpcm.js: `--pcmrate=k` (the rate Pcm.Rate k plays), any number of songs (were
+  5). tools/md/dpcm.js: any number of songs (were 5). With the old options both write the same
+  file as before.
+- Files: `Option Files n` (docs/todo.md had it waiting) - how many files FileSystem has open at
+  once. CP/M (src/asm/ntc_plat_cpm.asm, src/lib/cpm/FileSystem.cls): 1-16, were 2 (170 bytes
+  each). CPC firmware (src/asm/ntc_plat_cpcfw.asm, src/lib/cpcfw/FileSystem.cls): `Option Files
+  2` - a file read (handle 1) and a file written (handle 2) at once, as the firmware allows; was
+  one file (2K more for the second buffer, only with the option). `#Const FS_HANDLES = n` says
+  the same. A program without the option assembles to the same bytes as before.
+- The compiler (src/js/ntc_compiler.js, ntc_parser.js): `Option Files n`; and a `Const` can take
+  a `#Const`'s value (`#Const ROOMS = 300` ... `Const N = ROOMS`), so a library class can take
+  its sizes from the program.
+- src/lib/z80/Tree.cls: `#Const TREE_NODES = n`, `#Const TREE_DEPTH = n` (255 nodes and 32 without
+  them, as before; node numbers are words above 255). src/lib/z80/Net.cls: `#Const NET_HIDDEN`,
+  `NET_CLASSES` (to 255 each: the file's own limit), `NET_LAYERS` (128, 128, 2 without them).
+- Tests: test/regress.sh - const_def.bas, tree_big.bas (951 nodes), fs_handles.bas (6 files
+  open), fs_fw3.bas (a file copied to another, both open). test/ngregress.sh -
+  test/neogeo/Sprites.bas (312 sprites counted on the picture; 312 then 40), Bands.bas with
+  mkassets.js's Back3.png (three bands, the picture checked; bad lines refused).
+  test/townsregress.sh - test/towns/Vdp.bas (the bands read back off the screen with the usual
+  lines and with BackLines; Sprites / Count). Towns Pcm.Rate: 120 frames at rates 2, 4 and 5,
+  the samples decoded and the ring's place as worked out (15640, 31280, 41706).
+- Documents: docs/neogeo.md, docs/towns.md, docs/x68000.md, docs/targets.md, docs/NTC.md,
+  docs/userguide.md (Option Files, #Const), docs/todo.md, README.md.
+- src/js/ntc_lib.js, hosted/ and test/out made again.
+- Not changed, and why:
+  - Mega Drive Pcm's 7610 samples a second: the Z80 player takes about 240 T a sample, so 10600
+    is all it could reach; it needs a new player, not a setting.
+  - c64reu Task's 32: each task's first thread is 4 bytes in one fixed 256 byte page of the REU.
+  - Memory.Alloc's 16,382 bytes and List's node size are the 16K page; the cpcfw and zealos
+    file name lengths are the firmware's and the OS's.
+  - The Neo Geo's and X68000's 256 patterns in the sprite table: the table's word has 8 bits for
+    the pattern (the X68000's form, shared by both); Strip takes any tile.
+
+20261215-3
+----------
+The libraries' sprite limits that were below the hardware's, taken out (Julian).
+- src/hwlib/lib/Zxn.cls: 128 sprites (was 16; the Next has 128). Tms9918.cls: 32 (was 16; the chip
+  has 32). V9938.cls: 32 (was 16; the chip has 32). V9990.cls: 125 (was 16; the chip has 125).
+  Cpc.cls: 16 software sprites (was 8). `Slots` in each class is the count. Sprite numbers, the
+  calls and what they do are as they were.
+- The same four chip classes: Frame's work is machine code now (it was BASIC, and too slow for the
+  full counts: 16 sprites took 135,000 T on the TMS9918, two frames of an MSX; 128 on the Next took
+  two frames at 28 MHz). Frame works on sprites 0 to the highest one Put since Init, so a game
+  with few sprites does not pay for the rest. A Frame with every sprite shown, moving and
+  animating: Zxn 128 inside one frame at 28 MHz; Tms9918 32 46,000 T; V9938 32 85,000 T; V9990 125
+  166,000 T (64: 91,000) - a 50 Hz frame at 3.58 MHz is 71,590 T, so that many V9990 sprites all
+  moving on their own take over two frames. With 16 sprites every class sends the chip exactly
+  what the old class sent (checked sprite table against sprite table over 200 to 400 frames).
+  Tms9918 / V9938: the list's order turns round the sprites in use (it turned round 16).
+- src/lib/towns/Vdp.cls: `Sprites n` - the sprite table has n sprites, 1-1024 (the FM Towns has
+  1024; the table was fixed at 128, and still is 128 until Sprites is called, so a game that does
+  not call it runs as before). `Count()`, and `Sprite n, x, y, p, c` (an entry written: a table of
+  more than 128 is 8K from the Memory class, above $FFFF, where Doke does not reach). Checked on
+  Tsugaru: 128 (the picture the same as the old class's), 300, 1000 and 1024 sprites shown, 1000
+  then back to 64.
+- src/hwlib/tests/next/Art.cls: the font added (Zxn.cls's Layer 2 text asks for Art.Font, and the
+  next test had not built since that went in).
+- NEW src/hwlib/tools/run/sprcheck.py: gives each chip class every sprite it has, each moving,
+  bouncing and animating for 25 frames, and compares what the chip was sent with the same
+  movement worked out in the script; prints a Frame's T states. On NTC's own machine models
+  (test/zxnrun.py, msxrun.py, cpcrun.py). All five pass.
+- src/hwlib/build: the tests that use the changed classes built again (next, cube_next, msx1, msx2,
+  msx_v9990, sc3000, cpc, cpc_v9990 and their cube ones, cube_cpcplus), with their .asm and .sym.
+  cpcplus (Asic.cls only) and the screenshots are as they were.
+- Documents: src/hwlib/README.md (the counts, how Frame goes to the highest sprite used, the cost
+  table, sprcheck.py), docs/towns.md (Sprites, Count, Sprite).
+- src/js/ntc_lib.js and hosted/ made again.
+- Not changed, and why: Asic.cls 16, md 80, x68000 128, zealos 128 and c64reu 8 are the hardware's
+  counts. neogeo/Vdp.cls: its table is 128 entries on sprites 100-227 and the backdrop is 1-68;
+  sprites 69-99 and 228-380 are reached with Strip / Place, so all 380 can be used already, and
+  moving the table would change which sprite is in front in the games built on it. The backdrops
+  in four fixed bands (neogeo, x68000, towns), the X68000's four raster splits, the Pcm and Stream
+  sample rates, the file handles (cpcfw 1, cpm 2), Task's 32, Tree's 255 nodes and Net's sizes are
+  as they were.
+
+20261215-2
+----------
+The Amiga's music discs, back in NTC (Julian). They were made on 25 November as a build numbered
+20261125-1 in another work folder (NTC_WORKFOLDER_20261125-0001.zip); this line of builds used the
+same number for the Enterprise 128 build and never took them in. TIANLONG's Amiga 500 and A1200
+versions need them.
+- src/lib/amiga/MusicDisc.cls: the class, as it was in that work folder. Music streamed from music
+  discs - track discs with a header on track 0 (the set's mark, the disc's number, its songs:
+  Paula's period, first track, tracks, volume, loop) and the samples track after track. Init / Play /
+  Stop / Update / Has / Playing / Volume / Drive / Mark. A music disc of the set is found in any
+  drive (one put in at any time is noticed: /CHANGE); a track is read by the disc DMA (a head step
+  a frame), its sectors decoded by the blitter into a ring of 8 track slots in chip RAM, played by
+  Paula's channels 0 and 1 slot by slot from the audio interrupt (level 4). With memory to spare
+  each song is kept as it streams: from its second time round it plays from memory and the motor
+  stops. Nothing waits: Update does a step a frame.
+- test/amimusic.js: as it was in that work folder. Makes a music disc (.adf) from WAV or raw 8-bit
+  samples: each disc at the highest rate that holds its songs whole (or --rate), filtered and
+  resampled.
+- docs/amiga.md: section 5a (music discs) from that work folder; the status line, the sound line
+  and the Vdp / Pcm line of section 8 say what is there now. README.md (the tests' section),
+  docs/targets.md and docs/components.md name the class and the tool.
+- src/js/ntc_lib.js regenerated (node test/gen.js: one line more, the class); hosted/ rebuilt.
+  ntc_examples.js came out the same. The compiler is not changed. build/ is as it was: genbuild.js
+  made every file of it again the same, byte for byte.
+- Checked: TIANLONG_AMIGA.zip's and TIANLONG_A1200.zip's programs built with this NTC come out byte
+  for byte the ones in those archives (TIANLONG.s and TIANLONG.bin, both games), and amimusic.js
+  makes TIANLONG's five music discs byte for byte the ones in them. test/amigaregress.sh: 25 pass
+  (run with bash: its last line's "==" is not sh's). test/regress.sh was not run for this build.
+- Looked at and left in the games, not taken into NTC: their Vdp, Sfx, Joy, Pcm, Splash and Bolt
+  classes (written for TIANLONG's screen and sound, not general), and their tools (amirun.js,
+  amidbg.js, amiprof.js and AmiProf.cls, amipc.py, wavlevels.py, wavmatch.py, ami_art.py: they are
+  set up for TIANLONG's files and run on FS-UAE, which this build's machine has not got).
+
+20261215-1
+----------
+src/bas: NTC.NEX, memmap.asm, memmap.bin and memmap.sym put back (Julian). Build 20261203-1 removed
+them and said they "were never part of NTC": that was wrong - they were in src/bas in the archive
+that build started from, and they were removed without asking. They are back byte for byte as they
+were in ntc-202612030955.zip. Nothing else is changed: no compiler, library, tool or document, and
+nothing was rebuilt.
+
 20261211-1
 ----------
 Mode 3: fast text output on the Amstrad CPC (cpc, cpcfw). Mode 2's screen as a text mode, by the

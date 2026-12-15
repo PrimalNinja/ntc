@@ -1219,6 +1219,15 @@ done
 rm -rf t/files; mkdir -p t/files/A; cp net_t.mdl t/files/A/NETT.MDL; cp net_t.bas t/
 o=$(NTC_LIMIT=300000 timeout 600 python3 ntcrun.py t/net_t.bas '' --platform=cpm --turbo 2>&1)
 if echo "$o" | grep -q "^NET ok" && [ "$(echo "$o" | grep '^NET ' | sed -n 2p | cut -c5-)" == "$(tr '\n' '|' < net_t.txt)" ]; then echo "ok   Net GRU bit-exact"; else echo "FAIL Net GRU bit-exact"; echo "$o" | grep "^NET" | head -3; fail=1; fi
+# the program's own sizes (20261215-4): a Const from a #Const; Tree with 1000 nodes (numbers above 255);   <--- NEW
+# CP/M's FileSystem with 6 files open (Option Files 6); the CPC firmware's with one read and one written at once
+# (#Const FS_HANDLES = 2: the same thing said the other way)
+cp const_def.bas tree_big.bas fs_handles.bas fs_fw3.bas t/
+check "Const from #Const" "^CONSTDEF3006017300" "$(timeout 100 python3 ntcrun.py t/const_def.bas '' --platform=test 2>&1)"
+check "Tree #Const TREE_NODES" "^TREEBIG count951 visited950 last5250" "$(NTC_LIMIT=100000 timeout 300 python3 ntcrun.py t/tree_big.bas '' --platform=test --turbo 2>&1)"
+rm -rf t/files; check "FileSystem cpm Option Files 6" "^FSH max6123456-5 wrong0" "$(timeout 300 python3 ntcrun.py t/fs_handles.bas '' --platform=cpm --turbo 2>&1)"
+rm -rf t/files; o=$(timeout 300 python3 ntcrun.py t/fs_fw3.bas '' --platform=cpcfw 2>&1)
+if echo "$o" | tr -d '\n' | grep -q "FW3 max2 w20 h12-5 copied300000-6 read3000 wrong00"; then echo "ok   FileSystem cpcfw #Const FS_HANDLES (a file read and one written at once)"; else echo "FAIL FileSystem cpcfw #Const FS_HANDLES"; echo "$o" | tail -4; fail=1; fi
 # Pluto's engine (CyborgOS apps/pluto/Zc.cls, beside this tree): every layer round-trips - "PLUTO bad 0".
 # Slow (the Z80 does real work: about 13 minutes); NTC_FAST=1 skips it
 if [ -z "$NTC_FAST" ] && [ -f ../../cyborgos/src/bas/cyborgosc2/apps/pluto/Zc.cls ]; then

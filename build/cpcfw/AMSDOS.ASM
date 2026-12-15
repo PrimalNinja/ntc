@@ -364,79 +364,79 @@ p_wait_r:		; end of wait
 ; Inline assembly (#asm ... #endasm)
 ; ============================================================
 
-fn_filesystem_load:		; function load (asm keyword), FileSystem.cls line 64
-            pop hl		; FileSystem.cls 65
-            ld (fs_a1), hl		; FileSystem.cls 66
-            pop hl		; FileSystem.cls 67
-            ld e, (hl)		; FileSystem.cls 68
-            inc hl		; FileSystem.cls 69
-            ld d, (hl)		; FileSystem.cls 70
-            ld (fs_a2), de		; FileSystem.cls 71
+fn_filesystem_load:		; function load (asm keyword), FileSystem.cls line 71
             pop hl		; FileSystem.cls 72
-            ld e, (hl)		; FileSystem.cls 73
-            inc hl		; FileSystem.cls 74
-            ld d, (hl)		; FileSystem.cls 75
-            ld (fs_a3), de		; FileSystem.cls 76
-            pop hl		; FileSystem.cls 77
-            ld (fs_res), hl		; FileSystem.cls 78
-            ld hl, fs_load		; FileSystem.cls 79
-            jp fs_go		; FileSystem.cls 80
+            ld (fs_a1), hl		; FileSystem.cls 73
+            pop hl		; FileSystem.cls 74
+            ld e, (hl)		; FileSystem.cls 75
+            inc hl		; FileSystem.cls 76
+            ld d, (hl)		; FileSystem.cls 77
+            ld (fs_a2), de		; FileSystem.cls 78
+            pop hl		; FileSystem.cls 79
+            ld e, (hl)		; FileSystem.cls 80
+            inc hl		; FileSystem.cls 81
+            ld d, (hl)		; FileSystem.cls 82
+            ld (fs_a3), de		; FileSystem.cls 83
+            pop hl		; FileSystem.cls 84
+            ld (fs_res), hl		; FileSystem.cls 85
+            ld hl, fs_load		; FileSystem.cls 86
+            jp fs_go		; FileSystem.cls 87
 			ret			; end of #asm
 
-fn_filesystem_save:		; function save (asm keyword), FileSystem.cls line 86
-            pop hl		; FileSystem.cls 87
-            ld (fs_a1), hl		; FileSystem.cls 88
-            pop hl		; FileSystem.cls 89
-            ld e, (hl)		; FileSystem.cls 90
-            inc hl		; FileSystem.cls 91
-            ld d, (hl)		; FileSystem.cls 92
-            ld (fs_a2), de		; FileSystem.cls 93
+fn_filesystem_save:		; function save (asm keyword), FileSystem.cls line 93
             pop hl		; FileSystem.cls 94
-            ld e, (hl)		; FileSystem.cls 95
-            inc hl		; FileSystem.cls 96
-            ld d, (hl)		; FileSystem.cls 97
-            ld (fs_a3), de		; FileSystem.cls 98
-            pop hl		; FileSystem.cls 99
-            ld (fs_res), hl		; FileSystem.cls 100
-            ld hl, fs_save		; FileSystem.cls 101
-            jp fs_go		; FileSystem.cls 102
+            ld (fs_a1), hl		; FileSystem.cls 95
+            pop hl		; FileSystem.cls 96
+            ld e, (hl)		; FileSystem.cls 97
+            inc hl		; FileSystem.cls 98
+            ld d, (hl)		; FileSystem.cls 99
+            ld (fs_a2), de		; FileSystem.cls 100
+            pop hl		; FileSystem.cls 101
+            ld e, (hl)		; FileSystem.cls 102
+            inc hl		; FileSystem.cls 103
+            ld d, (hl)		; FileSystem.cls 104
+            ld (fs_a3), de		; FileSystem.cls 105
+            pop hl		; FileSystem.cls 106
+            ld (fs_res), hl		; FileSystem.cls 107
+            ld hl, fs_save		; FileSystem.cls 108
+            jp fs_go		; FileSystem.cls 109
 			ret			; end of #asm
 
-fn_filesystem_devices:		; function devices (asm keyword), FileSystem.cls line 298
-            pop hl		; FileSystem.cls 299
-            ld (fs_res), hl		; FileSystem.cls 300
-            ld hl, fs_devices		; FileSystem.cls 301
-            jp fs_go0		; FileSystem.cls 302
+fn_filesystem_devices:		; function devices (asm keyword), FileSystem.cls line 305
+            pop hl		; FileSystem.cls 306
+            ld (fs_res), hl		; FileSystem.cls 307
+            ld hl, fs_devices		; FileSystem.cls 308
+            jp fs_go0		; FileSystem.cls 309
 			ret			; end of #asm
 
-fn_filesystem_currentdevice:		; function currentdevice (asm keyword), FileSystem.cls line 308
-            pop hl		; FileSystem.cls 309
-            ld (fs_res), hl		; FileSystem.cls 310
-            ld hl, fs_curdev		; FileSystem.cls 311
-            jp fs_go0		; FileSystem.cls 312
+fn_filesystem_currentdevice:		; function currentdevice (asm keyword), FileSystem.cls line 315
+            pop hl		; FileSystem.cls 316
+            ld (fs_res), hl		; FileSystem.cls 317
+            ld hl, fs_curdev		; FileSystem.cls 318
+            jp fs_go0		; FileSystem.cls 319
 			ret			; end of #asm
 
-fn_filesystem_volumes:		; function volumes (asm keyword), FileSystem.cls line 331
-            pop hl		; FileSystem.cls 332
-            ld (fs_res), hl		; FileSystem.cls 333
-            ld hl, fs_volumes		; FileSystem.cls 334
-            jp fs_go0		; FileSystem.cls 335
+fn_filesystem_volumes:		; function volumes (asm keyword), FileSystem.cls line 338
+            pop hl		; FileSystem.cls 339
+            ld (fs_res), hl		; FileSystem.cls 340
+            ld hl, fs_volumes		; FileSystem.cls 341
+            jp fs_go0		; FileSystem.cls 342
 			ret			; end of #asm
 
-fn_filesystem_currentvolume:		; function currentvolume (asm keyword), FileSystem.cls line 341
-            pop hl		; FileSystem.cls 342
-            ld (fs_res), hl		; FileSystem.cls 343
-            ld hl, fs_curvol		; FileSystem.cls 344
-            jp fs_go0		; FileSystem.cls 345
+fn_filesystem_currentvolume:		; function currentvolume (asm keyword), FileSystem.cls line 348
+            pop hl		; FileSystem.cls 349
+            ld (fs_res), hl		; FileSystem.cls 350
+            ld hl, fs_curvol		; FileSystem.cls 351
+            jp fs_go0		; FileSystem.cls 352
 			ret			; end of #asm
 
-fn_filesystem_selectvolume:		; function selectvolume (asm keyword), FileSystem.cls line 351
-            pop hl		; FileSystem.cls 352
-            ld (fs_a1), hl		; FileSystem.cls 353
-            pop hl		; FileSystem.cls 354
-            ld (fs_res), hl		; FileSystem.cls 355
-            ld hl, fs_selvol		; FileSystem.cls 356
-            jp fs_go		; FileSystem.cls 357
+fn_filesystem_selectvolume:		; function selectvolume (asm keyword), FileSystem.cls line 358
+            pop hl		; FileSystem.cls 359
+            ld (fs_a1), hl		; FileSystem.cls 360
+            pop hl		; FileSystem.cls 361
+            ld (fs_res), hl		; FileSystem.cls 362
+            ld hl, fs_selvol		; FileSystem.cls 363
+            jp fs_go		; FileSystem.cls 364
 			ret			; end of #asm
 
 
@@ -1440,7 +1440,8 @@ fs_six:			dw 0
 fs_siy:			dw 0
 fs_len:			dw 0
 fs_nostore:		db 0
-fs_hmode:		db 0			; 0 no file open, 1 reading, 2 writing (Open)
+fs_hmode:		db 0			; 0 no file open, 1 reading, 2 writing (Open); with Option Files 2
+							; in the program: bit 0 a file being read (handle 1), bit 1 one being written (handle 2)
 fs_init:		db 0			; 1 = checked: is AMSDOS running?
 fs_dos:			db 0			; 1 = a DOS is there (|DISC found)
 fs_devd:		db 0			; the device in use: 0 tape, 1 disc
@@ -1454,6 +1455,11 @@ fs_vols:		ds 145			; the volumes that worked, "A,C,M" (up to 16 of up to 8 lette
 fs_tmpn:		ds 9			; a volume name, capitals
 fs_rsxn:		ds 17			; a command name (last letter + #80), up to 16 letters
 fs_buf			equ ntc_buf		; the 2K buffer CAS IN OPEN / CAS OUT OPEN want (shared with Memory.Copy)
+			IFDEF NTC_FSHANDLES		; <--- NEW: a file read and a file written at once: the written one's own 2K
+fs_buf2:		ds 2048
+			ELSE
+fs_buf2			equ ntc_buf
+			ENDIF
 			ASSERT NTC_BUFSIZE >= 2048, "FileSystem needs the whole 2K buffer (Option Buffer's size)"
 			ASSERT ntc_free <= NTC_FWTOP, "FileSystem on cpcfw: the program and its arrays must end below #A000 (the firmware's and the ROMs' RAM is above)"
 
@@ -1893,7 +1899,11 @@ fs_nm_end:
 fs_load:
 			call fs_start
 			ld a, (fs_hmode)	; the buffer is the open file's
+			IFDEF NTC_FSHANDLES
+			and 1				; (only a file being read is in the way)
+			ELSE
 			or a
+			ENDIF
 			ld hl, FS_FAILED
 			jp nz, fs_err
 			call fs_name
@@ -1930,11 +1940,15 @@ fs_ld_read:
 fs_save:
 			call fs_start
 			ld a, (fs_hmode)	; the buffer is the open file's
+			IFDEF NTC_FSHANDLES
+			and 2				; (only a file being written is in the way)
+			ELSE
 			or a
+			ENDIF
 			ld hl, FS_FAILED
 			jp nz, fs_err
 			call fs_name
-			ld de, fs_buf
+			ld de, fs_buf2
 			call #BC8C			; CAS OUT OPEN
 			jr c, fs_sv_open
 			ld hl, FS_FAILED

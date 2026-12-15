@@ -2,11 +2,11 @@
 ; (c) 2026 Cyborg Unicorn Pty Ltd
 ;
 ; The code bank is a whole 64K (a CPC expansion bank in a C2-type configuration, a Next's eight MMU
-; slots). Every page &NN00 starts with a 3-byte stub, JP to the handler for 8086 opcode NN, so the
-; doubled image word &NN00 (the opcode as the high byte, &00 as the filler) is its own handler's
-; address: Z80 SP walks the image and RET is the dispatch. The image sits in the gaps of the
-; pages (tools/mk86.js lays it out, and packs this engine's blocks round the stubs: each ;@block is
-; at most 253 bytes and is put where it fits).
+; slots). <--- CHANGED (20261212)  An opcode's word in the image is its handler's address (tools/mk86.js
+; puts it there; before, the word was &NN00 and a stub at every page jumped to the handler): Z80 SP
+; walks the image and RET is the dispatch. Every other byte's word has the byte as its high byte.
+; The image sits in the pages' free parts (tools/mk86.js lays it out, and packs this engine's
+; blocks into the pages: each ;@block is at most 256 bytes and is put where it fits).
 ;
 ; Rules (the thread is SP): no CALL, PUSH or POP of a Z80 stack in a handler - POP only takes the
 ; next image word (an operand: its value in the high byte of the register pair, or a pre-baked
@@ -17,8 +17,7 @@
 ; Guest memory (the data aperture) is 1:1: seg x 16 + offset over 16K (CPC) / 8K (Next) blocks of
 ; the expansion RAM, reached through a window at &4000 (BLKTAB maps each block). The window stays
 ; on the block last used: an access to the same block is a plain load or store, only another
-; block costs a switch. The window's pages have no stubs: the image's words for opcodes 40-7F
-; (CPC) / 40-5F (Next) are their handlers' addresses. On the CPC the code is main RAM's &0000-&3FFF
+; block costs a switch. The window's pages have no code and no image. On the CPC the code is main RAM's &0000-&3FFF
 ; and &8000-&FFFF (C4-C7 configurations put the window between them), the screen main RAM's
 ; &4000 (C0 while io draws on it); on the Next the code is pages 32-39, the window slot 2.
 
@@ -28,9 +27,16 @@
             ifdef   NEXT
             device  NOSLOT64K
             endif
+            ifdef   CYB             ; <--- NEW (20261211)  CyborgOS: N86.CYB, one engine in a slot that
+            device  NOSLOT64K       ; loads a .COM and lays its image out as it runs (see c_start)
+            endif
 
 ; ---- the fixed places ----
+            ifdef   CYB
+VARS        equ     #0200           ; <--- NEW  CyborgOS: the fixed pages are below the code (which is from CODEORG)
+            else
 VARS        equ     #0F00           ; page &0F: no stub (8086 0F is POP CS, not supported)
+            endif
 R_AX        equ     VARS + 0
 R_CX        equ     VARS + 2
 R_DX        equ     VARS + 4
@@ -82,9 +88,17 @@ OLDF        equ     VARS + #63      ; a shift's flags before
 OLDAA       equ     VARS + #64
 SIZE        equ     VARS + #65      ; a string op's size (1 / 2)
 DSGN        equ     VARS + #66      ; IMUL / IDIV: the signs
+            ifdef   CYB
+TMPTOP      equ     #0C0E           ; <--- NEW  (CyborgOS: page &0C, io's stack above it)
+            else
 TMPTOP      equ     #DB0E           ; a little stack for PUSH AF / POP AF moves of the flags (&DB0A-&DB0D)
+            endif
 BLKTAB      equ     VARS + #80      ; the data aperture's blocks (CPC: port, value x 64; Next: page x 128)
+            ifdef   CYB
+SHADOW      equ     #0300           ; <--- NEW
+            else
 SHADOW      equ     #F100           ; page &F1 (no stub: F1 is not an 8086 opcode): 64 x (guest IP, physical)
+            endif
 MAPTAB      equ     #4000           ; the map (guest IP -> physical, sorted, 4 bytes each): in its own
                                     ; block, put in the window while it is searched
 CURCFG      equ     VARS + #68      ; (2) CPC: the window's configuration now (port, value)
@@ -98,17 +112,65 @@ SMCV        equ     VARS + #75      ; the byte written there
 SMCP        equ     VARS + #76      ; (2) its word in the image
 SMCK        equ     VARS + #78      ; its kind
 SMCIY       equ     VARS + #79      ; (2) the write's return
-HTAB        equ     #DB10           ; the window's opcodes' handlers (2 bytes each, from &40)
+            ifdef   CYB
+HTAB        equ     #0A00           ; <--- NEW  CyborgOS: every opcode's handler (2 bytes each, from &00): no stubs there
+            else
+HTAB        equ     #F200           ; <--- CHANGED (20261212: was #DB10, the window's only)  every opcode's handler (2 bytes each, from &00)
+            endif
 LA          equ     VARS + #6C      ; (2) the offset at the window's start for it (the window holds
                                     ; offsets LA to LA + the window's size - 1 of that segment)
+            ifdef   CYB
+IOSTK       equ     #0D00           ; <--- NEW
+            else
 IOSTK       equ     #DC00           ; page &DB: io's stack (down from here) and its variables
+            endif
 NCOL        equ     #DB00
 NROW        equ     #DB01
 FONT        equ     #D800           ; (Next) &D800-&DAFF: the font (D8-DF, the 8087's ESC, have no stubs)
+            ifdef   CYB
+RM16T       equ     #0400           ; <--- NEW  (CyborgOS)
+REG16T      equ     #0500
+RM8T        equ     #0600
+REG8T       equ     #0700
+GPT         equ     #0800           ; the 8086's memory: each of its pages' page in the slot (0: not there)
+CLS         equ     #0900           ; each opcode's class, for laying it out (tools/mk86.js fills it)
+FILES       equ     #0D00           ; 3 files open: each a page - its FCB, its state, a record's buffer
+LBUF        equ     #1000           ; a line typed, a name
+CODEORG     equ     #1100           ; the engine
+COLS        equ     80
+ROWS        equ     25
+C_TP        equ     VARS + #80      ; the slot's first page that isn't the program's (the BDOS's)
+C_GL        equ     VARS + #81      ; the 8086's memory: its first page in the slot
+C_NL        equ     VARS + #82      ; and how many pages
+YCNT        equ     VARS + #83      ; taken branches until interrupts are let in
+C_CLEN      equ     VARS + #84      ; (2) the .COM's length (whole records)
+C_LB        equ     VARS + #86      ; <--- CHANGED (20261212)  (2) the image's base less 2 x &0100: IP's word is at C_LB + 2 x IP
+C_IMGP      equ     VARS + #88      ; (2) laying out: the next word
+C_SP0       equ     VARS + #8C      ; (2) SP at the start: the top of its memory less 2
+XIP         equ     VARS + #8E      ; (2) laying out: the IP
+XOP         equ     VARS + #90      ; its opcode
+XCLS        equ     VARS + #91      ; its class
+XPREV       equ     VARS + #92      ; 1: the instruction before set AH to &4C
+XN          equ     VARS + #93      ; the bytes after the opcode
+XMRM        equ     VARS + #96      ; its ModR/M
+DTA         equ     VARS + #98      ; (2) DOS's disk transfer address
+C_T1        equ     VARS + #9A      ; (2) scratch
+C_T2        equ     VARS + #9C      ; (2)
+C_CNT       equ     VARS + #9E      ; (2) a read / write's bytes to go
+C_PTR       equ     VARS + #A0      ; (2) and its place in the 8086's memory
+C_DONE      equ     VARS + #A2      ; (2) and how many are done
+C_FCB       equ     VARS + #A4      ; (2) the DOS FCB a call is for (its offset)
+C_POS       equ     VARS + #A6      ; (3) a place in a file, in bytes
+C_REC       equ     VARS + #A9      ; (3) a record's number
+C_RS        equ     VARS + #AC      ; (2) the record size
+C_M         equ     VARS + #AE      ; (3) scratch (f_mul)
+C_V23       equ     VARS + #B2      ; (2) the program's INT 23h handler (0: none - Control + C ends it)
+            else
 RM16T       equ     #DC00           ; ModR/M -> its r/m's 16-bit register's place (low byte)
 REG16T      equ     #DD00           ; ModR/M -> its reg's 16-bit register's place
 RM8T        equ     #DE00           ; ... 8-bit
 REG8T       equ     #DF00
+            endif
 
             ifdef   CPC
 WINSZH      equ     #40             ; the window: 16K
@@ -309,13 +371,21 @@ ROWS        equ     24
 start:
             di
             ld      sp, TMPTOP
+            ifdef   CYB             ; <--- NEW  (c_start jumps here when the program is loaded)
+            ld      a, 64
+            ld      (YCNT), a
+            endif
             ld      hl, R_AX
             ld      b, 16
 st_z:
             ld      (hl), 0
             inc     l
             djnz    st_z
+            ifdef   CYB
+            ld      hl, (C_SP0)     ; <--- NEW  the top of its memory, as DOS does with less than 64K
+            else
             ld      hl, #FFFE
+            endif
             ld      (R_SP), hl
             ld      de, (COMSEG)
             xor     a
@@ -347,7 +417,8 @@ st_4:
             ld      bc, #7FC0       ; (the window: the screen till the first access)
             ld      (CURCFG), bc
             out     (c), c
-            else
+            endif
+            ifdef   NEXT            ; <--- CHANGED (20261211: was else)
             ld      a, CODEP + 2
             ld      (CURPG), a
             endif
@@ -410,6 +481,33 @@ setseg:
             jp      (iy)
 
 ;@block mem1
+            ifdef   CYB
+; ---- <--- NEW (20261211)  CyborgOS: the 8086's memory is in the slot. Offset HL in SEGP's segment
+; is page (base + offset) >> 8 of it, GPT gives that page's page in the slot (0: not there) ----
+; rd8: A = the byte at offset HL in SEGP's segment; via IY
+rd8:
+            ld      a, (SEGP)
+            ld      e, a
+            ld      d, high VARS
+            ld      a, (de)
+            add     a, l
+            ld      l, a
+            inc     e
+            ld      a, (de)
+            adc     a, h
+            ld      e, a
+            ld      d, high GPT
+            ld      a, (de)
+            or      a
+            jr      z, rd_flt
+            ld      h, a
+            ld      a, (hl)
+            jp      (iy)
+rd_flt:                             ; (outside its memory: page E, byte L)
+            ld      h, e
+            ld      a, 6
+            jp      tr_io
+            else
 ; ---- the data aperture: an access in the same segment and block as the last is a hit (HL - LA
 ; in the window's size: the window address); else the linear address, the block, the window ----
 ; rd8: A = the byte at offset HL in SEGP's segment; via IY
@@ -439,7 +537,31 @@ rd8m:
             ld      a, (hl)
             jp      (iy)
 
+            endif
+
 ;@block mem1w
+            ifdef   CYB
+; wr8: the byte (WVAL) to offset HL; via IY
+wr8:
+            ld      a, (SEGP)
+            ld      e, a
+            ld      d, high VARS
+            ld      a, (de)
+            add     a, l
+            ld      l, a
+            inc     e
+            ld      a, (de)
+            adc     a, h
+            ld      e, a
+            ld      d, high GPT
+            ld      a, (de)
+            or      a
+            jp      z, rd_flt
+            ld      h, a
+            ld      a, (WVAL)
+            ld      (hl), a
+            jp      (iy)
+            else
 ; wr8: the byte (WVAL) to offset HL; via IY
 wr8:
             ld      (TOFF), hl
@@ -468,7 +590,37 @@ wr8w:
             SMC8
             jp      (iy)
 
+            endif
+
 ;@block mem2
+            ifdef   CYB
+; rd16: DE = the word at offset HL; via IY
+rd16:
+            ld      (TOFF), hl
+            ld      a, (SEGP)
+            ld      e, a
+            ld      d, high VARS
+            ld      a, (de)
+            add     a, l
+            ld      l, a
+            inc     a               ; (its two bytes in two pages: one at a time. INC, JR and INC E keep the carry)
+            jr      z, rd16x
+            inc     e
+            ld      a, (de)
+            adc     a, h
+            ld      e, a
+            ld      d, high GPT
+            ld      a, (de)
+            or      a
+            jp      z, rd_flt
+            ld      h, a
+            ld      e, (hl)
+            inc     l
+            ld      d, (hl)
+            jp      (iy)
+rd16x:
+            jp      rd16s
+            else
 ; rd16: DE = the word at offset HL; via IY
 rd16:
             ld      (TOFF), hl
@@ -505,6 +657,8 @@ rd16m:
             ld      d, (hl)
             jp      (iy)
 
+            endif
+
 ;@block mem2s
 rd16s:
             ld      (T3), iy
@@ -525,6 +679,35 @@ rd16c:
             jp      (iy)
 
 ;@block mem3
+            ifdef   CYB
+; wr16: the word (WVAL) to offset HL; via IY
+wr16:
+            ld      (TOFF), hl
+            ld      a, (SEGP)
+            ld      e, a
+            ld      d, high VARS
+            ld      a, (de)
+            add     a, l
+            ld      l, a
+            inc     a
+            jr      z, wr16x
+            inc     e
+            ld      a, (de)
+            adc     a, h
+            ld      e, a
+            ld      d, high GPT
+            ld      a, (de)
+            or      a
+            jp      z, rd_flt
+            ld      h, a
+            ld      de, (WVAL)
+            ld      (hl), e
+            inc     l
+            ld      (hl), d
+            jp      (iy)
+wr16x:
+            jp      wr16s
+            else
 ; wr16: the word (WVAL) to offset HL; via IY
 wr16:
             ld      (TOFF), hl
@@ -560,6 +743,7 @@ wr16w:
             ld      (hl), d
             SMC16
             jp      (iy)
+            endif
 ;@block mem3s
 wr16s:
             ld      (T3), iy
@@ -2056,6 +2240,11 @@ h_std:
 ; ---- Jcc: the image's operand word is the target's physical address ----
 j_take:
             ex      af, af'
+            ifdef   CYB             ; <--- NEW  CyborgOS: every 64th taken branch lets the slot's interrupts in
+            ld      hl, YCNT
+            dec     (hl)
+            jp      z, c_yld
+            endif
             pop     hl
             ld      sp, hl
             ret
@@ -2151,6 +2340,11 @@ h_jg:                               ; not ZF and SF == OF
             jp      j_ge
 h_jmp:                              ; EB, E9: JMP (the target pre-baked)
 j_jmp:
+            ifdef   CYB             ; <--- NEW
+            ld      hl, YCNT
+            dec     (hl)
+            jp      z, c_yld
+            endif
             pop     hl
             ld      sp, hl
             ret
@@ -2163,9 +2357,13 @@ h_loop:
             ld      a, h
             or      l
             jr      z, lp_not
+            ifdef   CYB             ; <--- NEW  (through j_jmp: its count)
+            jp      j_jmp
+            else
             pop     hl
             ld      sp, hl
             ret
+            endif
 lp_not:
             pop     hl
             ret
@@ -2278,6 +2476,88 @@ ret_m1:
             ret
 
 ;@block mapfind
+            ifdef   CYB
+; <--- NEW (20261211)  CyborgOS: HL = the guest IP -> HL = where it is in the image, laid out now if it
+; isn't yet (xlate, on io's stack); via IX
+;            <--- CHANGED (20261212)  the image is the .COM doubled at a fixed place: IP's word is at C_LB + 2 x IP
+map_find:
+            ld      (MKEY), hl
+            ld      de, #FF00
+            add     hl, de
+            jr      nc, mf_no
+            ld      de, (C_CLEN)
+            or      a
+            sbc     hl, de
+            jr      nc, mf_no
+            ld      hl, (MKEY)
+            add     hl, hl
+            ld      de, (C_LB)
+            add     hl, de
+            jp      (ix)
+mf_no:
+            ld      hl, (MKEY)
+            ld      a, h                ; (IP 0: the PSP's INT 20h - the end)
+            or      l
+            jp      z, x_exit0
+            ld      a, 3
+            jp      tr_io
+; <--- NEW (20261212)  the word of a byte not laid out yet: laid out from here to its run's end (xlate,
+; on io's stack), then on with it. Its address is never &xx00 (an operand's word could be that).
+            if      low $ == 0
+            nop
+            endif
+h_xl:
+            ld      hl, -2
+            add     hl, sp
+            ld      (T1), hl
+            ld      de, (C_LB)
+            or      a
+            sbc     hl, de
+            srl     h
+            rr      l
+            ld      (SPS2), sp
+            ld      sp, IOSTK
+            push    ix
+            push    iy
+            call    xlate
+            pop     iy
+            pop     ix
+            ld      hl, (T1)
+            ld      sp, hl
+            ret
+h_end:                              ; the words after the program's last byte: it stops there
+            ld      hl, -2
+            add     hl, sp
+            ld      de, (C_LB)
+            or      a
+            sbc     hl, de
+            srl     h
+            rr      l
+            ld      a, 3
+            jp      tr_io
+h_oor:                              ; a branch to outside the program
+            ld      hl, #FFFF
+            ld      a, 3
+            jp      tr_io
+h_unm:                              ; (the image's word for an IP outside the program: it stops there)
+            pop     hl
+            ld      a, h
+            or      l
+            jp      z, x_exit0
+            ld      a, 3
+            jp      tr_io
+c_yld:                              ; the slot's interrupts in (CyborgOS's clock, the other slots), on io's stack
+            ld      (hl), 64
+            ld      (SPS2), sp
+            ld      sp, IOSTK
+            ei
+            nop
+            di
+            ld      sp, (SPS2)
+            pop     hl
+            ld      sp, hl
+            ret
+            else
 ; HL = the guest IP -> HL = its physical address (the map: sorted, binary search); via IX
 map_find:
             ld      (MKEY), hl
@@ -2362,6 +2642,8 @@ win_back:
             endif
             jp      (iy)
 
+            endif
+
 ;@block grpff
 ; ---- FF: /0 INC Ev, /1 DEC Ev, /2 CALL Ev, /4 JMP Ev, /6 PUSH Ev ----
 h_ff:
@@ -2434,7 +2716,17 @@ gff_j1:
             ret
 gff_call:                           ; (the image's extra word: the return, guest IP)
             ld      (DVQ), hl
+            ifdef   CYB             ; <--- CHANGED (20261212)  no extra word: the return is SP's place in the image
+            ld      hl, 0
+            add     hl, sp
+            ld      de, (C_LB)
+            or      a
+            sbc     hl, de
+            srl     h
+            rr      l
+            else
             pop     hl
+            endif
             ld      (DVS), hl
             ld      iy, gfc_1
             jp      push16
@@ -3937,6 +4229,16 @@ scm_5:
 
 ;@block int
 ; ---- INT: 20h and DOS's 21h (02 06 09 0B 30 4C) ----
+            ifdef   CYB
+h_int:                              ; <--- NEW  CyborgOS: the DOS and BIOS calls, on io's stack (c_int)
+            pop     de
+            ld      a, d
+            ld      (SPS2), sp
+            ld      sp, IOSTK
+            call    c_int
+            ld      sp, (SPS2)
+            ret
+            else
 h_int:
             pop     de
             ld      a, d
@@ -4019,6 +4321,7 @@ i21_0b:
             xor     a
             ld      (R_AX), a
             ret
+            endif
 x_notgt:                            ; (a branch to what the build didn't find)
             ld      hl, #FFFF
             ld      a, 3
@@ -4035,10 +4338,15 @@ h_bad:                              ; (an opcode with no handler: its word is ju
             ld      hl, 0
             add     hl, sp
             dec     hl
+            ifdef   CYB
             ld      e, (hl)
             dec     hl
+            else
+            dec     hl              ; <--- CHANGED (20261212)  its word is &F4NN (page &F4's NOPs run on to here)
+            ld      e, (hl)
+            endif
             ld      a, 2
-            jp      tr_io
+            jp      tr_io           ; (CyborgOS: HL = its word in the image; c_fatal finds its IP from that)
 
 ;@block nboot
             ifdef   NEXT
@@ -4053,6 +4361,7 @@ nboot:
             jp      start
             endif
 ;@block io1
+            ifndef  CYB             ; <--- NEW (20261211: CyborgOS has its own, c_io)
 ; ---- io (A: 0 a character E, 1 exit E, 2 no handler for opcode E at HL, 3 IP HL not in the
 ; image, 4 INT D AH E not supported, 5 divide error), with a stack of its own; the screen put in
 ; view meanwhile (CPC: C0, main RAM's &4000; Next: the ULA, bank 5, in slots 2 and 3); back via
@@ -4146,7 +4455,9 @@ nx_bad:
             call    nhex4
             jp      nx_stop
 
+            endif
 ;@block nio2
+            ifndef  CYB
 nx_unm:
             push    hl
             ld      hl, nm_unm
@@ -4247,6 +4558,7 @@ nm_int:     db      "INT ", 0
 nm_ah:      db      " AH ", 0
 nm_div:     db      "divide error", 0
 
+            endif
 ;@block nio3
             ifdef   NEXT
 n_draw:                             ; A = the character at NROW, NCOL
@@ -4562,33 +4874,18 @@ sc_plain:
             ld      a, (SMCV)
             ld      (hl), a
             jr      sc_n
-sc_op:
+sc_op:                              ; <--- CHANGED (20261212)  an opcode's word is its handler's address: HTAB's
+            ex      de, hl
             ld      a, (SMCV)
-            cp      #40
-            jr      c, sc_p0
-            ifdef   CPC
-            cp      #80
-            else
-            cp      #60
-            endif
-            jr      nc, sc_p0
-            sub     #40
-            add     a, a
-            add     a, low HTAB
-            ld      e, a
-            ld      d, high HTAB
-            ld      a, (de)
-            ld      (hl), a
-            inc     e
+            ld      l, a
+            ld      h, high HTAB / 2
+            add     hl, hl
+            ld      a, (hl)
+            ld      (de), a
             inc     hl
-            ld      a, (de)
-            ld      (hl), a
-            jr      sc_n
-sc_p0:
-            ld      (hl), 0
-            inc     hl
-            ld      a, (SMCV)
-            ld      (hl), a
+            inc     de
+            ld      a, (hl)
+            ld      (de), a
 sc_n:                               ; the next byte?
             ld      hl, SMCN
             dec     (hl)
@@ -4656,7 +4953,2645 @@ sc_t1:
             jp      sc_n
             endif
 
-; ---- the stubs: opcode -> handler (tools/mk86.js puts JP handler at &NN00; the rest: h_bad) ----
+;@block cyb
+            ifdef   CYB
+; =====================================================================================
+; <--- NEW (20261211)  CyborgOS: N86.CYB. One engine in a slot's 64K that loads an 8086 .COM
+; from a CyborgOS drive and runs it:   N86 PROG[.COM] [the program's command tail]
+;
+; The slot (CP/M's shape: the program from &0100, the BDOS's entry at &0005, its page the top):
+;   &0100        JP c_start
+;   &0200-&10FF  the fixed pages: the variables, the shadow return stack, the ModR/M tables, GPT,
+;                CLS, HTAB, io's stack, the files, a line
+;   &1100 ...    the engine (this file's blocks one after the other: no stubs, no packing)
+;   then, worked out when the .COM is loaded (its length L, in whole records):
+; <--- CHANGED (20261212)
+;     the image    2 x L, and a page: the .COM doubled - the word of its byte at IP is at
+;                  C_LB + 2 x IP (C_LB = the image less &0200); the page after is h_end's words
+;     the 8086's memory: the rest, up to the BDOS. Offsets 0 up: the PSP, the .COM at &0100, its
+;                  data, its stack at the top (SP = its size less 2, as DOS starts a .COM that has
+;                  less than 64K). GPT maps its pages; an access outside stops the program.
+; No expansion RAM, no window: every opcode's word in the image is its handler's address (HTAB).
+;
+; <--- CHANGED (20261212)  The image is the .COM doubled at a fixed place: the word of the byte at IP
+; is at C_LB + 2 x IP, so a branch's target, RET's and CALL / JMP r/m's place (map_find) and a
+; CALL's return are a shift and an add - no map, no extra words. Every word starts as h_xl's
+; address; the first time the walk gets to one, h_xl lays out from there (xlate) to the end of
+; its run (a JMP, a RET, an INT 20h ..., or code laid out already). So only what runs is laid
+; out, and data is never taken for code unless code runs into it.
+;
+; The 8086's SP walks the image with the slot's interrupts off; they are let in every 64th taken
+; branch and in every DOS call (on io's stack), so the other slots and CyborgOS's keys carry on.
+; No SMC build here: the 8086's writes go to its memory only.
+; =====================================================================================
+c_start:
+            ld      sp, IOSTK
+            ld      a, (#0007)          ; the BDOS's page: the first that isn't the program's
+            ld      (C_TP), a
+            ld      hl, 0
+            ld      (C_V23), hl
+            xor     a
+            ld      (FILES + 40), a     ; no file open
+            ld      (FILES + #100 + 40), a
+            ld      (FILES + #200 + 40), a
+            ld      a, (#005D)          ; the first word of the command tail, as CyborgOS left it in the FCB
+            cp      ' '
+            jp      z, c_usage
+            ld      a, (#0065)
+            cp      ' '
+            jr      nz, cs_ext
+            ld      hl, #0065           ; (no extension: .COM)
+            ld      (hl), 'C'
+            inc     hl
+            ld      (hl), 'O'
+            inc     hl
+            ld      (hl), 'M'
+cs_ext:
+            ld      a, (#0080)          ; the tail after the program's name: for the 8086's PSP
+            add     a, #81
+            ld      c, a                ; (the tail's end, its low byte)
+            ld      hl, #0081
+cs_t1:
+            ld      a, l
+            cp      c
+            jr      z, cs_t3
+            ld      a, (hl)
+            cp      ' '
+            jr      nz, cs_t2
+            inc     l
+            jr      cs_t1
+cs_t2:
+            ld      a, l
+            cp      c
+            jr      z, cs_t3
+            ld      a, (hl)
+            cp      ' '
+            jr      z, cs_t3
+            inc     l
+            jr      cs_t2
+cs_t3:
+            ld      de, LBUF + 129
+            ld      b, 0
+cs_t4:
+            ld      a, l
+            cp      c
+            jr      z, cs_t5
+            ld      a, (hl)
+            ld      (de), a
+            inc     l
+            inc     de
+            inc     b
+            jr      cs_t4
+cs_t5:
+            ld      a, b
+            ld      (LBUF + 128), a
+            ld      a, 13
+            ld      (de), a
+            ld      hl, #005C           ; the name: the first file's FCB
+            ld      de, FILES
+            ld      bc, 12
+            ldir
+            call    c_fcbz
+            ld      de, FILES
+            ld      c, 15
+            call    c_bdos
+            inc     a
+            jp      z, c_nofile
+            ld      de, FILES
+            ld      c, 35               ; its size, in records
+            call    c_bdos
+            ld      hl, (FILES + 33)
+            ld      a, h
+            or      a
+            jp      nz, c_big
+            ld      a, l
+            or      a
+            jp      z, c_nofile
+            ld      b, a                ; B = its records: the image's pages (a word for each of its bytes)
+            ; L = records x 128
+            xor     a
+            srl     h
+            rr      l
+            rra
+            ld      h, l
+            ld      l, a
+            ld      (C_CLEN), hl
+            ; <--- CHANGED (20261212)  the slot's pages from the engine's end to the BDOS: the image (the
+            ; .COM doubled: its records' pages, and a page of h_end after it), then the 8086's
+            ; memory - the PSP, the .COM, and 2 pages at least for its data and stack
+            ld      a, (C_TP)
+            sub     high c_dyn
+            jp      c, c_big
+            sub     b
+            jp      c, c_big
+            jp      z, c_big
+            dec     a
+            ld      c, a                ; C = the pages after the image
+            ld      a, b                ; the .COM's own pages: (records + 1) / 2 + 1 (the PSP)
+            inc     a
+            srl     a
+            inc     a
+            add     a, 2
+            cp      c
+            jr      z, cs_fit
+            jp      nc, c_big
+cs_fit:
+            ld      hl, c_dyn - #0200
+            ld      (C_LB), hl
+            ld      a, high c_dyn
+            add     a, b
+            inc     a
+            ld      (C_GL), a
+            ld      d, a
+            ld      a, (C_TP)
+            sub     d
+            ld      (C_NL), a
+            ; the image: every word h_xl (not laid out yet), then a page of h_end
+            ld      hl, c_dyn
+            ld      de, h_xl
+            call    cs_fill
+            ld      b, 1
+            ld      de, h_end
+            call    cs_fill
+            ld      a, (C_NL)
+            ld      c, a
+            ; its memory cleared, GPT
+            ld      a, (C_GL)
+            ld      h, a
+            ld      l, 0
+            ld      b, c
+cs_clr:
+            ld      (hl), 0
+            inc     l
+            jr      nz, cs_clr
+            inc     h
+            djnz    cs_clr
+            ld      hl, GPT
+cs_gz:
+            ld      (hl), 0
+            inc     l
+            jr      nz, cs_gz
+            ld      a, (C_NL)
+            ld      b, a
+            ld      a, (C_GL)
+cs_gp:
+            ld      (hl), a
+            inc     l
+            inc     a
+            djnz    cs_gp
+            ; SP: the top less 2 (a word of 0 there: a RET ends the program)
+            ld      a, (C_NL)
+            ld      h, a
+            ld      l, 0
+            dec     hl
+            dec     hl
+            ld      (C_SP0), hl
+            ; the PSP: INT 20h, the memory's end (a segment), the command tail
+            ld      a, (C_GL)
+            ld      h, a
+            ld      l, 0
+            ld      (hl), #CD
+            inc     l
+            ld      (hl), #20
+            inc     l
+            push    hl
+            ld      a, (C_NL)           ; COMSEG + pages x 16
+            ld      l, a
+            ld      h, 0
+            add     hl, hl
+            add     hl, hl
+            add     hl, hl
+            add     hl, hl
+            ld      de, (COMSEG)
+            add     hl, de
+            ex      de, hl
+            pop     hl
+            ld      (hl), e
+            inc     l
+            ld      (hl), d
+            ld      l, #80
+            ex      de, hl
+            ld      hl, LBUF + 128
+            ld      bc, 127
+            ldir
+            ld      a, (C_GL)           ; the PSP's FCBs (&5C, &6C): the tail's first two words, as DOS leaves them
+            ld      d, a
+            ld      e, #5C
+            ld      hl, LBUF + 129
+            call    pq_parse
+            ld      a, (C_GL)
+            ld      d, a
+            ld      e, #6C
+            call    pq_parse
+            ld      a, (C_GL)           ; &0006: the bytes the segment has (its memory less the PSP's page and the stack's 16)
+            ld      h, a
+            ld      l, 6
+            ld      a, (C_NL)
+            dec     a
+            ld      (hl), #F0
+            inc     l
+            dec     a
+            ld      (hl), a
+            ; the .COM read in, from the start
+            call    c_fcbz
+            ld      de, FILES
+            ld      c, 15
+            call    c_bdos
+            ld      a, (C_GL)
+            inc     a
+            ld      h, a
+            ld      l, 0
+cs_rd:
+            ld      (C_T1), hl
+            ex      de, hl
+            ld      c, 26
+            call    c_bdos
+            ld      de, FILES
+            ld      c, 20
+            call    c_bdos
+            or      a
+            jr      nz, cs_rde
+            ld      hl, (C_T1)
+            ld      de, 128
+            add     hl, de
+            jr      cs_rd
+cs_rde:
+            ld      de, FILES
+            ld      c, 16
+            call    c_bdos
+            ld      de, #0080
+            ld      c, 26
+            call    c_bdos
+            ld      hl, 0
+            ld      (DTA), hl
+            ld      hl, #0080
+            ld      (DTA), hl
+            ; the entry laid out, and in
+            ld      hl, c_dyn           ; <--- CHANGED (20261212)  IP &0100's word (laid out when it gets there)
+            ld      (ENTRY), hl
+            jp      start
+cs_fill:                                ; B pages from HL filled with the word DE
+            ld      (hl), e
+            inc     l
+            ld      (hl), d
+            inc     l
+            jr      nz, cs_fill
+            inc     h
+            djnz    cs_fill
+            ret
+c_fcbz:                                 ; the first file's FCB: all but the name 0
+            ld      hl, FILES + 12
+            ld      b, 24
+cfz_1:
+            ld      (hl), 0
+            inc     hl
+            djnz    cfz_1
+            ret
+c_usage:
+            ld      hl, cm_use
+            jr      c_say
+c_nofile:
+            ld      hl, cm_nof
+            jr      c_say
+c_big:
+            ld      hl, cm_big
+c_say:
+            call    c_puts
+            jp      c_quit
+cm_use:     db      "N86 PROG[.COM] [its command tail]: runs an 8086 .COM (NATIVE86)", 13, 10, 0
+cm_nof:     db      "N86: no such file", 13, 10, 0
+cm_big:     db      "N86: the .COM is too big for a slot", 13, 10, 0
+
+; BDOS call C (DE): A, HL its answer. IX, IY and AF' (the 8086's flags) kept; the slot's
+; interrupts on while it runs.
+c_bdos:
+            push    ix
+            push    iy
+            ex      af, af'
+            push    af
+            ex      af, af'
+            ei
+            call    #0005
+            di
+            ex      af, af'
+            pop     af
+            ex      af, af'
+            pop     iy
+            pop     ix
+            ret
+c_putc:                                 ; E out
+            ld      c, 2
+            jp      c_bdos
+c_puta:
+            ld      e, a
+            jr      c_putc
+c_puts:                                 ; the text at HL, to 0
+            ld      a, (hl)
+            or      a
+            ret     z
+            push    hl
+            call    c_puta
+            pop     hl
+            inc     hl
+            jr      c_puts
+c_hex4:
+            ld      a, h
+            call    c_hex2
+            ld      a, l
+c_hex2:
+            push    af
+            rrca
+            rrca
+            rrca
+            rrca
+            call    c_hex1
+            pop     af
+c_hex1:
+            and     #0F
+            add     a, '0'
+            cp      '9' + 1
+            jr      c, c_puta
+            add     a, 7
+            jr      c_puta
+
+; ---- io: A = 0 a character E; else the program stops: 1 exit E, 2 no handler (HL: its word in
+; the image), 3 IP HL not in the program, 4 INT D AH E not supported, 5 divide error, 6 address
+; HL outside its memory, 7 the image is full. Back via IY (a character). AF' kept. ----
+tr_io:
+            ld      (SPS2), sp
+            ld      sp, IOSTK
+            or      a
+            jr      nz, c_fatal
+            call    c_putc
+            ld      sp, (SPS2)
+            jp      (iy)
+c_fatal:
+            cp      1
+            jp      z, c_exit
+            push    hl
+            push    de
+            push    af
+            ld      hl, cm_pre
+            call    c_puts
+            pop     af
+            pop     de
+            pop     hl
+            cp      2
+            jr      z, cf_bad
+            cp      3
+            jr      z, cf_unm
+            cp      4
+            jr      z, cf_int
+            cp      6
+            jr      z, cf_mem
+            ld      hl, cm_div
+cf_txt:
+            call    c_puts
+            jr      cf_end
+cf_mem:
+            push    hl
+            ld      hl, cm_mem
+            jr      cf_h4
+cf_unm:
+            push    hl
+            ld      hl, cm_unm
+cf_h4:
+            call    c_puts
+            pop     hl
+            call    c_hex4
+            jr      cf_end
+cf_int:
+            push    de
+            ld      hl, cm_int
+            call    c_puts
+            pop     de
+            push    de
+            ld      a, d
+            call    c_hex2
+            ld      hl, cm_ah
+            call    c_puts
+            pop     de
+            ld      a, e
+            call    c_hex2
+            jr      cf_end
+cf_bad:                                 ; <--- CHANGED (20261212)  HL = its word in the image: its IP is (HL - C_LB) / 2
+            ld      de, (C_LB)
+            or      a
+            sbc     hl, de
+            srl     h
+            rr      l
+            push    hl
+            call    xl_gb
+            push    af
+            ld      hl, cm_bad
+            call    c_puts
+            pop     af
+            call    c_hex2
+            ld      hl, cm_at
+            call    c_puts
+            pop     hl
+            call    c_hex4
+cf_end:
+            ld      hl, cm_post
+            call    c_puts
+            jp      c_exit
+cm_pre:     db      13, 10, "[N86: ", 0
+cm_post:    db      "]", 13, 10, 0
+cm_bad:     db      "no handler for ", 0
+cm_at:      db      " at ", 0
+cm_unm:     db      "not in the program: IP ", 0
+cm_mem:     db      "outside its memory: ", 0
+cm_int:     db      "INT ", 0
+cm_ah:      db      " AH ", 0
+cm_div:     db      "divide error", 0
+
+; the end: the files closed (what was written put to disc), back to CyborgOS
+c_exit:
+            ld      sp, IOSTK
+            ld      ix, FILES
+            call    cx_one
+            ld      ix, FILES + #100
+            call    cx_one
+            ld      ix, FILES + #200
+            call    cx_one
+c_quit:
+            ei
+            jp      #0000
+cx_one:
+            ld      a, (ix + 40)
+            or      a
+            ret     z
+            jp      cf_close
+
+; ---- laying out: HL = a guest IP -> HL = where it is in the image, from there to its run's end ----
+xlate:                                  ; <--- CHANGED (20261212)  in place: IP's word is at C_LB + 2 x IP
+            ld      (XIP), hl
+            xor     a
+            ld      (XPREV), a
+xl_next:
+            ld      hl, (XIP)
+            call    xl_slot
+            ret     c                   ; (outside the program: h_end's words are there)
+            ld      a, (hl)             ; laid out already (not h_xl's word): it carries on into it
+            cp      low h_xl
+            ret     nz
+            inc     hl
+            ld      a, (hl)
+            cp      high h_xl
+            ret     nz
+            dec     hl
+            ld      (C_IMGP), hl
+            jr      xl_new
+xl_end:
+            ret
+xl_new:
+            ld      hl, (XIP)
+            call    xl_gb
+            ld      (XOP), a
+            ld      l, a                ; its handler: the instruction's first word
+            ld      h, 0
+            add     hl, hl
+            ld      de, HTAB
+            add     hl, de
+            ld      e, (hl)
+            inc     hl
+            ld      d, (hl)
+            call    xl_emit
+            ld      a, (XOP)
+            ld      l, a
+            ld      h, high CLS
+            ld      a, (hl)
+            ld      (XCLS), a
+            rrca
+            rrca
+            rrca
+            rrca
+            and     15
+            cp      1
+            jp      z, xl_j8
+            cp      2
+            jp      z, xl_j8
+            cp      3
+            jp      z, xl_j16
+            cp      4
+            jp      z, xl_j16
+            cp      6
+            jr      z, xl_end           ; (no handler: h_bad's word; it stops there)
+            ; the general form: N = the bytes after the opcode
+            ld      a, (XCLS)
+            and     3
+            ld      c, a                ; the immediate's
+            ld      a, (XCLS)
+            bit     2, a
+            jr      z, xl_len
+            ld      hl, (XIP)
+            inc     hl
+            call    xl_gb
+            ld      (XMRM), a
+            ld      b, a
+            ld      a, (XCLS)           ; F6 / F7: TEST (/0) has an immediate
+            and     #F0
+            cp      #70
+            jr      z, xl_f6
+            cp      #80
+            jr      nz, xl_mrm
+            ld      a, b
+            and     #38
+            jr      nz, xl_mrm
+            ld      c, 2
+            jr      xl_mrm
+xl_f6:
+            ld      a, b
+            and     #38
+            jr      nz, xl_mrm
+            ld      c, 1
+xl_mrm:
+            inc     c                   ; the ModR/M byte
+            ld      a, b
+            and     #C0
+            cp      #C0
+            jr      z, xl_len
+            cp      #40
+            jr      z, xl_d1
+            cp      #80
+            jr      z, xl_d2
+            ld      a, b
+            and     7
+            cp      6
+            jr      nz, xl_len
+xl_d2:
+            inc     c
+xl_d1:
+            inc     c
+xl_len:
+            ld      a, c
+            ld      (XN), a
+            ; its bytes: each a word, the byte high
+            ld      hl, (XIP)
+            ld      b, c
+            inc     b
+            jr      xl_bi
+xl_b:
+            inc     hl
+            call    xl_gb
+            ld      d, a
+            ld      e, 0
+            push    hl
+            push    bc
+            call    xl_emit
+            pop     bc
+            pop     hl
+xl_bi:
+            djnz    xl_b
+            inc     hl
+            ld      (C_T1), hl          ; the next instruction's IP
+            ; MOV AH, &4C / MOV AX, &4Cxx just before an INT 21h: the end
+            ld      a, (XPREV)
+            ld      (C_T2), a
+            xor     a
+            ld      (XPREV), a
+            ld      a, (XOP)
+            cp      #B4
+            jr      z, xl_p1
+            cp      #B8
+            jr      nz, xl_kind
+            ld      hl, (XIP)
+            inc     hl
+            inc     hl
+            jr      xl_p2
+xl_p1:
+            ld      hl, (XIP)
+            inc     hl
+xl_p2:
+            call    xl_gb
+            cp      #4C
+            jr      nz, xl_kind
+            ld      a, 1
+            ld      (XPREV), a
+xl_kind:
+            ld      a, (XCLS)
+            and     #F0
+            cp      #50                 ; RET, HLT ...: the run's end
+            jp      z, xl_end
+            cp      #90
+            jr      z, xl_ff
+            cp      #A0
+            jr      z, xl_int
+xl_on:
+            ld      hl, (C_T1)
+            ld      (XIP), hl
+            jp      xl_next
+xl_ff:                                  ; FF: /2 CALL r/m - a word more, its return (guest IP); /4 JMP r/m,
+            ld      a, (XMRM)           ; /3 /5 (far: no handler): the run's end
+            and     #38
+            cp      #10
+            jr      nz, xl_ff2
+            jr      xl_on               ; <--- CHANGED (20261212)  (no extra word: gff_call works the return out)
+xl_ff2:
+            cp      #20
+            jp      z, xl_end
+            cp      #18
+            jp      z, xl_end
+            cp      #28
+            jp      z, xl_end
+            jr      xl_on
+xl_int:                                 ; INT 20h, INT 21h after AH = &4C: the run's end
+            ld      hl, (XIP)
+            inc     hl
+            call    xl_gb
+            cp      #20
+            jp      z, xl_end
+            cp      #21
+            jr      nz, xl_on
+            ld      a, (C_T2)
+            or      a
+            jp      nz, xl_end
+            jr      xl_on
+xl_j8:                                  ; Jcc / LOOPx / JCXZ / JMP rel8: the operand word is the target
+            ld      hl, (XIP)
+            inc     hl
+            call    xl_gb
+            inc     hl
+            ld      e, a
+            rla
+            sbc     a, a
+            ld      d, a
+            ld      (C_T1), hl
+            add     hl, de
+            ex      de, hl
+            call    xl_tgt
+            xor     a
+            ld      (XPREV), a
+            ld      a, (XCLS)
+            and     #F0
+            cp      #20
+            jp      z, xl_end           ; (JMP: the run's end)
+            jp      xl_on
+xl_j16:                                 ; JMP rel16: the target, a spare word; CALL rel16: the target, the return (guest IP)
+            ld      hl, (XIP)
+            inc     hl
+            call    xl_gb
+            ld      e, a
+            inc     hl
+            call    xl_gb
+            ld      d, a
+            inc     hl
+            ld      (C_T1), hl
+            add     hl, de
+            ex      de, hl
+            call    xl_tgt
+            xor     a
+            ld      (XPREV), a
+            ld      a, (XCLS)
+            and     #F0
+            cp      #30
+            jr      z, xl_j16j
+            ld      de, (C_T1)
+            call    xl_emit
+            jp      xl_on
+xl_j16j:
+            ld      de, 0
+            call    xl_emit
+            jp      xl_end
+; the word DE into the image
+xl_emit:
+            ld      hl, (C_IMGP)
+            ld      (hl), e
+            inc     hl
+            ld      (hl), d
+            inc     hl
+            ld      (C_IMGP), hl
+            ret
+; A = the program's byte at IP HL (HL kept)
+xl_gb:
+            push    hl
+            ld      a, (C_GL)
+            add     a, h
+            ld      h, a
+            ld      a, (hl)
+            pop     hl
+            ret
+; HL = an IP: carry if it isn't in the program, else HL = its word in the image
+xl_slot:
+            ld      b, h
+            ld      c, l
+            ld      de, #FF00
+            add     hl, de
+            jr      nc, xs_out
+            ld      de, (C_CLEN)
+            or      a
+            sbc     hl, de
+            jr      nc, xs_out
+            ld      h, b
+            ld      l, c
+            add     hl, hl
+            ld      de, (C_LB)
+            add     hl, de
+            or      a
+            ret
+xs_out:
+            scf
+            ret
+; a branch's operand word for target IP DE: its word in the image (IP 0: the end; outside: it stops)
+xl_tgt:
+            ld      h, d
+            ld      l, e
+            push    de
+            call    xl_slot
+            pop     de
+            jr      nc, xt_ok
+            ld      hl, c_ip0
+            ld      a, d
+            or      e
+            jr      z, xt_ok
+            ld      hl, c_oor
+xt_ok:
+            ex      de, hl
+            jr      xl_emit
+c_ip0:      dw      x_exit0
+c_oor:      dw      h_oor
+            endif
+
+;@block cybdos
+            ifdef   CYB
+; =====================================================================================
+; <--- NEW (20261211)  CyborgOS: the DOS and BIOS calls, onto CyborgOS's CP/M BDOS. On io's stack
+; (call / ret); the 8086's registers are in VARS, its flags in AF' (c_bdos keeps it).
+;   INT 20h; INT 21h: 00 4C end; 01 07 08 a key; 02 06 a character; 09 a text to $; 0A a line;
+;   0B is a key waiting; 0E 19 the drive; 1A 2F the DTA; 25 35 vectors (nothing kept);
+;   2A 2C date and time (fixed); 30 the version; 3C 3D 3E 3F 40 41 files by handle (create,
+;   open to read, close, read, write, delete: the BDOS's 22 15 16 20 21 19, a record's buffer
+;   each, 3 open at once; 0 1 2 are the console); 42 48 answer with an error; 4A fine.
+;   INT 10h: 0E a character, 0F the mode (80 x 25), the rest nothing; INT 16h: 00 a key, 01 is
+;   one waiting; INT 11h, 12h, 1Ah: fixed answers.
+; =====================================================================================
+c_int:
+            cp      #21
+            jr      z, c_i21
+            cp      #20
+            jp      z, cd_exit0
+            cp      #10
+            jp      z, c_i10
+            cp      #16
+            jp      z, c_i16
+            cp      #12
+            jr      z, ci_12
+            cp      #11
+            jr      z, ci_0
+            cp      #1A
+            jr      z, ci_1a
+            ld      d, a
+            ld      a, (R_AX + 1)
+            ld      e, a
+            ld      a, 4
+            jp      c_fatal
+ci_12:
+            ld      hl, 640
+            ld      (R_AX), hl
+            ret
+ci_1a:
+            ld      hl, 0
+            ld      (R_CX), hl
+            ld      (R_DX), hl
+ci_0:
+            ld      hl, 0
+            ld      (R_AX), hl
+            ret
+c_i21:
+            ld      a, (R_AX + 1)
+            ld      hl, cd_tab
+ci_l:
+            ld      b, (hl)
+            inc     hl
+            ld      e, (hl)
+            inc     hl
+            ld      d, (hl)
+            inc     hl
+            cp      b
+            jr      z, ci_go
+            inc     b                   ; (the table's end: &FF)
+            jr      nz, ci_l
+            ld      e, a
+            ld      d, #21
+            ld      a, 4
+            jp      c_fatal
+ci_go:
+            ex      de, hl
+            jp      (hl)
+cd_tab:
+            db      #02
+            dw      cd_02
+            db      #09
+            dw      cd_09
+            db      #40
+            dw      cd_40
+            db      #3F
+            dw      cd_3f
+            db      #4C
+            dw      cd_4c
+            db      #06
+            dw      cd_06
+            db      #01
+            dw      cd_01
+            db      #07
+            dw      cd_08
+            db      #08
+            dw      cd_08
+            db      #0A
+            dw      cd_0a
+            db      #0B
+            dw      cd_0b
+            db      #00
+            dw      cd_exit0
+            db      #51                 ; <--- NEW (20261212)  51h, 62h: the PSP's segment
+            dw      cd_51
+            db      #62
+            dw      cd_51
+            db      #0E
+            dw      cd_0e
+            db      #19
+            dw      cd_19
+            db      #1A
+            dw      cd_1a
+            db      #2F
+            dw      cd_2f
+            db      #25
+            dw      cd_25
+            db      #35
+            dw      cd_35
+            db      #2A
+            dw      cd_2a
+            db      #2C
+            dw      cd_2c
+            db      #30
+            dw      cd_30
+            db      #3C
+            dw      cd_3c
+            db      #3D
+            dw      cd_3d
+            db      #3E
+            dw      cd_3e
+            db      #41
+            dw      cd_41
+            db      #42
+            dw      cd_42
+            db      #48
+            dw      cd_err8
+            db      #4A
+            dw      cd_ok
+            db      #0F
+            dw      cd_0f
+            db      #10
+            dw      cd_10
+            db      #11
+            dw      cd_11
+            db      #12
+            dw      cd_12
+            db      #13
+            dw      cd_13
+            db      #14
+            dw      cd_14
+            db      #15
+            dw      cd_15
+            db      #16
+            dw      cd_16
+            db      #17
+            dw      cd_17
+            db      #21
+            dw      cd_21
+            db      #22
+            dw      cd_22
+            db      #24
+            dw      cd_24
+            db      #23
+            dw      cd_23
+            db      #26
+            dw      cd_26
+            db      #27
+            dw      cd_27
+            db      #28
+            dw      cd_28
+            db      #29
+            dw      cd_29
+            db      #0C
+            dw      cd_0c
+            db      #0D
+            dw      cd_nop
+            db      #2E
+            dw      cd_nop
+            db      #33
+            dw      cd_nop
+            db      #37
+            dw      cd_37
+            db      #44
+            dw      cd_44
+            db      #56
+            dw      cd_56
+            db      #FF
+cd_4c:
+            ld      a, (R_AX)
+            ld      e, a
+            ld      a, 1
+            jp      c_fatal
+cd_exit0:
+            ld      e, 0
+            ld      a, 1
+            jp      c_fatal
+; the 8086's CF: set / clear (the other flags kept)
+cd_cf1:
+            ex      af, af'
+            scf
+            ex      af, af'
+            ret
+cd_ok:
+cd_cf0:
+            ex      af, af'
+            scf
+            ccf
+            ex      af, af'
+cd_nop:
+            ret
+cd_err1:
+            ld      hl, 1
+            jr      cd_err
+cd_err8:
+            ld      hl, 8
+            jr      cd_err
+cd_err2:
+            ld      hl, 2
+            jr      cd_err
+cd_err4:
+            ld      hl, 4
+            jr      cd_err
+cd_err5:
+            ld      hl, 5
+            jr      cd_err
+cd_err6:
+            ld      hl, 6
+cd_err:
+            ld      (R_AX), hl
+            jr      cd_cf1
+; HL = an offset in DS: HL = its place in the slot (outside its memory: the program stops)
+g_ds:
+            ld      de, (B_DS)
+            add     hl, de
+            ld      e, h
+            ld      d, high GPT
+            ld      a, (de)
+            or      a
+            jr      z, g_flt
+            ld      h, a
+            ret
+g_flt:
+            ld      a, 6
+            jp      c_fatal
+g_rb:                                   ; A = the byte at DS:HL (HL, DE, BC kept)
+            push    hl
+            push    de
+            call    g_ds
+            ld      a, (hl)
+            pop     de
+            pop     hl
+            ret
+g_wb:                                   ; the byte A to DS:HL (HL, DE, BC kept)
+            push    hl
+            push    de
+            push    af
+            call    g_ds
+            pop     af
+            ld      (hl), a
+            pop     de
+            pop     hl
+            ret
+cd_02:
+            ld      a, (R_DX)
+            ld      (R_AX), a
+            jp      c_puta
+cd_06:
+            ld      a, (R_DX)
+            cp      #FF
+            jr      nz, cd_02
+            ld      e, #FF
+            ld      c, 6
+            call    c_bdos
+            ld      (R_AX), a
+            or      a                   ; ZF: no key
+            ex      af, af'
+            ret
+cd_01:
+            ld      c, 1
+            call    c_bdos
+            ld      (R_AX), a
+            ret
+cd_08:                                  ; a key, waited for, not shown
+            ld      e, #FF
+            ld      c, 6
+            call    c_bdos
+            or      a
+            jr      z, cd_08
+            ld      (R_AX), a
+            ret
+cd_0b:
+            ld      c, 11
+            call    c_bdos
+            or      a
+            jr      z, cd_0b1
+            ld      a, #FF
+cd_0b1:
+            ld      (R_AX), a
+            ret
+cd_09:
+            ld      hl, (R_DX)
+cd_09l:
+            push    hl
+            call    g_ds
+            ld      a, (hl)
+            pop     hl
+            cp      '$'
+            jr      z, cd_09e
+            push    hl
+            call    c_puta
+            pop     hl
+            inc     hl
+            jr      cd_09l
+cd_09e:
+            ld      (R_AX), a
+            ret
+cd_0a:                                  ; a line: the buffer at DS:DX - its size, how many came, the characters, CR
+            ld      hl, (R_DX)
+            call    g_ds
+            ld      a, (hl)
+            or      a
+            ret     z
+            dec     a
+            cp      126
+            jr      c, cd_0a1
+            ld      a, 125
+cd_0a1:
+            call    cd_line             ; B = how many
+            ld      hl, (R_DX)
+            inc     hl
+            push    hl
+            call    g_ds
+            ld      (hl), b
+            pop     hl
+            inc     hl
+            ld      de, LBUF + 2
+            inc     b
+cd_0a2:
+            dec     b
+            jr      z, cd_0a3
+            ld      a, (de)
+            call    cd_pk
+            jr      cd_0a2
+cd_0a3:
+            ld      a, 13
+; the byte A to DS:HL, HL and DE on one (BC kept)
+cd_pk:
+            push    de
+            push    hl
+            push    af
+            call    g_ds
+            pop     af
+            ld      (hl), a
+            pop     hl
+            pop     de
+            inc     hl
+            inc     de
+            ret
+; a line typed (A characters at most) into LBUF + 2 on, LBUF + 1 and B = how many came. The keys
+; are taken one by one (the BDOS's 6), so the control keys are DOS's: Return ends it, Backspace
+; and DEL rub out, ESC starts it again, Control + Z goes in (shown ^Z), Control + C is a break:
+; on to the program's INT 23h handler if it set one (AH 25h), else the program ends.
+cd_line:
+            ld      (LBUF), a
+cl_new:
+            ld      hl, LBUF + 2
+            ld      b, 0
+cl_key:
+            push    hl
+            push    bc
+cl_wait:
+            ld      e, #FF
+            ld      c, 6
+            call    c_bdos
+            or      a
+            jr      z, cl_wait
+            pop     bc
+            pop     hl
+            cp      13
+            jr      z, cl_end
+            cp      8
+            jr      z, cl_bs
+            cp      127
+            jr      z, cl_bs
+            cp      3
+            jr      z, cl_brk
+            cp      27
+            jr      z, cl_esc
+            ld      c, a
+            ld      a, (LBUF)
+            cp      b
+            jr      z, cl_key           ; (full)
+            ld      (hl), c
+            inc     hl
+            inc     b
+            ld      a, c
+            cp      32
+            jr      nc, cl_show
+            push    hl
+            push    bc
+            ld      a, '^'
+            call    c_puta
+            pop     bc
+            push    bc
+            ld      a, c
+            add     a, 64
+            call    c_puta
+            pop     bc
+            pop     hl
+            jr      cl_key
+cl_show:
+            push    hl
+            push    bc
+            call    c_puta
+            pop     bc
+            pop     hl
+            jr      cl_key
+cl_bs:
+            inc     b
+            dec     b
+            jr      z, cl_key
+            dec     b
+            dec     hl
+            ld      a, (hl)
+            push    hl
+            push    bc
+            cp      32
+            call    c, cl_rub           ; (a control key took two places)
+            call    cl_rub
+            pop     bc
+            pop     hl
+            jr      cl_key
+cl_rub:
+            ld      a, 8
+            call    c_puta
+            ld      a, ' '
+            call    c_puta
+            ld      a, 8
+            jp      c_puta
+cl_esc:
+            ld      a, ''
+            call    c_puta
+            call    cl_crlf
+            jr      cl_new
+cl_end:
+            push    bc
+            ld      a, 13
+            call    c_puta
+            pop     bc
+            ld      a, b
+            ld      (LBUF + 1), a
+            ret
+cl_crlf:
+            ld      a, 13
+            call    c_puta
+            ld      a, 10
+            jp      c_puta
+cl_brk:
+            ld      a, '^'
+            call    c_puta
+            ld      a, 'C'
+            call    c_puta
+            call    cl_crlf
+            ld      hl, (C_V23)
+            ld      a, h
+            or      l
+            jp      z, cd_exit0
+            ld      ix, cl_brk2         ; its handler, laid out if it isn't: on to it (as a jump: it takes its own stack)
+            jp      map_find
+cl_brk2:
+            ld      sp, hl
+            ret
+cd_25:                                  ; set a vector: INT 23h's (Control + C) is kept, the others not
+            ld      a, (R_AX)
+            cp      #23
+            ret     nz
+            ld      hl, (R_DX)
+            ld      (C_V23), hl
+            ret
+cd_0e:
+            ld      a, (R_DX)
+            ld      e, a
+            ld      c, 14
+            call    c_bdos
+            ld      a, 5
+            ld      (R_AX), a
+            ret
+cd_19:
+            ld      c, 25
+            call    c_bdos
+            ld      (R_AX), a
+            ret
+cd_1a:
+            ld      hl, (R_DX)
+            ld      (DTA), hl
+            ret
+cd_2f:
+            ld      hl, (DTA)
+            ld      (R_BX), hl
+            ret
+cd_35:
+            ld      hl, 0
+            ld      (R_BX), hl
+            ret
+cd_2a:
+            ld      hl, 2026
+            ld      (R_CX), hl
+            ld      hl, #0C0B
+            ld      (R_DX), hl
+            ld      a, 5
+            ld      (R_AX), a
+            ret
+cd_2c:
+            ld      hl, 0
+            ld      (R_CX), hl
+            ld      (R_DX), hl
+            ret
+cd_51:                                  ; <--- NEW (20261212)  BX = the PSP's segment
+            ld      hl, (COMSEG)
+            ld      (R_BX), hl
+            ret
+cd_30:
+            ld      hl, #0005
+            ld      (R_AX), hl
+            ld      hl, 0
+            ld      (R_BX), hl
+            ld      (R_CX), hl
+            ret
+; ---- INT 10h, INT 16h ----
+c_i10:
+            ld      a, (R_AX + 1)
+            cp      #0E
+            jr      z, ci10_e
+            cp      #0F
+            jr      z, ci10_f
+            cp      #03
+            ret     nz
+            ld      hl, 0
+            ld      (R_DX), hl
+            ld      hl, #0607
+            ld      (R_CX), hl
+            ret
+ci10_e:
+            ld      a, (R_AX)
+            jp      c_puta
+ci10_f:
+            ld      hl, #5003
+            ld      (R_AX), hl
+            xor     a
+            ld      (R_BX + 1), a
+            ret
+c_i16:
+            ld      a, (R_AX + 1)
+            and     #0F
+            jr      z, ci16_0
+            dec     a
+            ret     nz
+            ld      c, 11               ; is a key waiting: ZF if not
+            call    c_bdos
+            or      a
+            ex      af, af'
+            ret
+ci16_0:
+            call    cd_08
+            xor     a
+            ld      (R_AX + 1), a
+            ret
+
+; ---- files. A file open is a page (IX): its CP/M FCB (36); +40 0 free, 1 read, 2 written;
+; +41 (2) whose it is: a DOS FCB's offset in the 8086's memory, &FFFF a handle's; +43 (3) its
+; size in bytes; +46 (3) a handle's place in it; +49 (2) the record in its buffer (&FFFF none);
+; +128 a record's buffer. 3 at once, handles 5-7. A read is the BDOS's 33 (the record the byte
+; is in), a write its 21 (in order: at the file's end only); the size is its records x 128
+; less the &1A filling at the last one's end. ----
+; a free file: IX its page, A its handle (5-7); carry: none
+cf_free:
+            ld      ix, FILES
+            ld      bc, #0305
+cff_1:
+            ld      a, (ix + 40)
+            or      a
+            jr      z, cff_2
+            inc     ixh
+            inc     c
+            djnz    cff_1
+            scf
+            ret
+cff_2:
+            ld      a, c
+            ret
+; the file open for the DOS FCB at C_FCB: IX; carry: none
+cf_find:
+            ld      ix, FILES
+            ld      b, 3
+            ld      de, (C_FCB)
+cfi_1:
+            ld      a, (ix + 40)
+            or      a
+            jr      z, cfi_2
+            ld      a, (ix + 41)
+            cp      e
+            jr      nz, cfi_2
+            ld      a, (ix + 42)
+            cp      d
+            ret     z
+cfi_2:
+            inc     ixh
+            djnz    cfi_1
+            scf
+            ret
+; handle BX's file: IX its page; carry: not one
+cf_h:
+            ld      a, (R_BX + 1)
+            or      a
+            jr      nz, cfh_no
+            ld      a, (R_BX)
+            sub     5
+            jr      c, cfh_no
+            cp      3
+            jr      nc, cfh_no
+            add     a, high FILES
+            ld      ixh, a
+            ld      ixl, 0
+            ld      a, (ix + 40)
+            or      a
+            ret     nz
+cfh_no:
+            scf
+            ret
+cf_dfcb:                                ; DE = IX
+            push    ix
+            pop     de
+            ret
+cf_zero:                                ; the FCB at IX: all but the name 0
+            push    ix
+            pop     hl
+            ld      de, 12
+            add     hl, de
+            ld      b, 24
+cfz_2:
+            ld      (hl), 0
+            inc     hl
+            djnz    cfz_2
+            ret
+cf_dma:                                 ; the DMA: this file's buffer
+            push    ix
+            pop     de
+            ld      e, 128
+            ld      c, 26
+            jp      c_bdos
+; the file named in IX's FCB opened to read, its size found; carry: no such file
+f_open:
+            call    cf_zero
+            call    cf_dfcb
+            ld      c, 15
+            call    c_bdos
+            inc     a
+            scf
+            ret     z
+            call    cf_dfcb
+            ld      c, 35
+            call    c_bdos
+            ld      l, (ix + 33)
+            ld      h, (ix + 34)
+            ld      (ix + 49), #FF
+            ld      (ix + 50), #FF
+            xor     a
+            ld      (ix + 43), a
+            ld      (ix + 44), a
+            ld      (ix + 45), a
+            ld      a, h
+            or      l
+            jr      z, fo_ok
+            dec     hl                  ; its last record: read, the &1A at its end counted off
+            ld      (ix + 33), l
+            ld      (ix + 34), h
+            ld      (ix + 35), 0
+            ld      (ix + 49), l
+            ld      (ix + 50), h
+            push    hl
+            call    cf_dma
+            call    cf_dfcb
+            ld      c, 33
+            call    c_bdos
+            pop     hl
+            xor     a
+            srl     h
+            rr      l
+            rra
+            ld      (ix + 43), a
+            ld      (ix + 44), l
+            ld      (ix + 45), h
+            push    ix
+            pop     hl
+            ld      l, 255
+            ld      b, 128
+fo_2:
+            ld      a, (hl)
+            cp      #1A
+            jr      nz, fo_3
+            dec     l
+            djnz    fo_2
+fo_3:
+            ld      a, (ix + 43)
+            add     a, b
+            ld      (ix + 43), a
+            jr      nc, fo_ok
+            inc     (ix + 44)
+            jr      nz, fo_ok
+            inc     (ix + 45)
+fo_ok:
+            ld      (ix + 40), 1
+            xor     a
+            ld      (ix + 46), a
+            ld      (ix + 47), a
+            ld      (ix + 48), a
+            ret
+; the file named in IX's FCB made (any of that name goes first), to write; carry: it can't be
+f_make:
+            call    cf_zero
+            call    cf_dfcb
+            ld      c, 19
+            call    c_bdos
+            call    cf_zero
+            call    cf_dfcb
+            ld      c, 22
+            call    c_bdos
+            inc     a
+            scf
+            ret     z
+            xor     a
+            ld      (ix + 43), a
+            ld      (ix + 44), a
+            ld      (ix + 45), a
+            ld      (ix + 46), a
+            ld      (ix + 47), a
+            ld      (ix + 48), a
+            ld      (ix + 49), #FF
+            ld      (ix + 50), #FF
+            ld      (ix + 40), 2
+            ret
+; A = the byte at C_POS of the file at IX; carry: past its end
+f_rd:
+            ld      a, (C_POS)
+            sub     (ix + 43)
+            ld      a, (C_POS + 1)
+            sbc     a, (ix + 44)
+            ld      a, (C_POS + 2)
+            sbc     a, (ix + 45)
+            ccf
+            ret     c
+            ld      a, (ix + 40)
+            cp      1
+            scf
+            ret     nz
+            ld      hl, (C_POS)
+            ld      a, (C_POS + 2)
+            add     hl, hl
+            adc     a, a
+            ld      e, h                ; DE = its record
+            ld      d, a
+            ld      a, e
+            cp      (ix + 49)
+            jr      nz, frd_1
+            ld      a, d
+            cp      (ix + 50)
+            jr      z, frd_2
+frd_1:
+            ld      (ix + 49), e
+            ld      (ix + 50), d
+            ld      (ix + 33), e
+            ld      (ix + 34), d
+            ld      (ix + 35), 0
+            call    cf_dma
+            call    cf_dfcb
+            ld      c, 33
+            call    c_bdos
+            or      a
+            jr      z, frd_2
+            ld      (ix + 49), #FF
+            ld      (ix + 50), #FF
+            scf
+            ret
+frd_2:
+            ld      a, (C_POS)
+            or      #80
+            push    ix
+            pop     hl
+            ld      l, a
+            ld      a, (hl)
+            or      a
+            ret
+; the byte A to C_POS of the file at IX (its end: the BDOS writes in order); carry: it can't be
+f_wr:
+            ld      c, a
+            ld      a, (ix + 40)
+            cp      2
+            scf
+            ret     nz
+            ld      a, (C_POS)
+            cp      (ix + 43)
+            jr      nz, fwr_no
+            ld      a, (C_POS + 1)
+            cp      (ix + 44)
+            jr      nz, fwr_no
+            ld      a, (C_POS + 2)
+            cp      (ix + 45)
+            jr      nz, fwr_no
+            ld      a, (ix + 43)
+            or      #80
+            push    ix
+            pop     hl
+            ld      l, a
+            ld      (hl), c
+            inc     (ix + 43)
+            jr      nz, fwr_1
+            inc     (ix + 44)
+            jr      nz, fwr_1
+            inc     (ix + 45)
+fwr_1:
+            ld      a, (ix + 43)
+            and     127
+            jr      nz, fwr_ok
+            call    cf_dma
+            call    cf_dfcb
+            ld      c, 21
+            call    c_bdos
+            or      a
+            jr      z, fwr_ok
+fwr_no:
+            scf
+            ret
+fwr_ok:
+            or      a
+            ret
+; the file at IX closed: a written file's last record goes out, filled with &1A
+cf_close:
+            ld      a, (ix + 40)
+            cp      2
+            jr      nz, cfc_2
+            ld      a, (ix + 43)
+            and     127
+            jr      z, cfc_2
+            or      #80
+            push    ix
+            pop     hl
+            ld      l, a
+cfc_1:
+            ld      (hl), #1A
+            inc     l
+            jr      nz, cfc_1
+            call    cf_dma
+            call    cf_dfcb
+            ld      c, 21
+            call    c_bdos
+cfc_2:
+            call    cf_dfcb
+            ld      c, 16
+            call    c_bdos
+            ld      (ix + 40), 0
+            ld      de, #0080
+            ld      c, 26
+            jp      c_bdos
+; C_POS = C_REC (3) x C_RS (2)
+f_mul:
+            ld      hl, (C_REC)
+            ld      (C_M), hl
+            ld      a, (C_REC + 2)
+            ld      (C_M + 2), a
+            xor     a
+            ld      (C_POS), a
+            ld      (C_POS + 1), a
+            ld      (C_POS + 2), a
+            ld      bc, (C_RS)
+fm_1:
+            ld      a, b
+            or      c
+            ret     z
+            srl     b
+            rr      c
+            jr      nc, fm_2
+            ld      hl, (C_POS)
+            ld      de, (C_M)
+            add     hl, de
+            ld      (C_POS), hl
+            ld      a, (C_M + 2)
+            ld      e, a
+            ld      a, (C_POS + 2)
+            adc     a, e
+            ld      (C_POS + 2), a
+fm_2:
+            ld      hl, (C_M)
+            add     hl, hl
+            ld      (C_M), hl
+            ld      a, (C_M + 2)
+            adc     a, a
+            ld      (C_M + 2), a
+            jr      fm_1
+f_pinc:                                 ; C_POS on one
+            ld      hl, C_POS
+            inc     (hl)
+            ret     nz
+            inc     hl
+            inc     (hl)
+            ret     nz
+            inc     hl
+            inc     (hl)
+            ret
+
+; ---- by handle: the name at DS:DX (to its 0; a path's last part; d: a drive) into the FCB at IX ----
+cf_name:
+            ld      hl, (R_DX)
+            ld      de, LBUF
+            ld      b, 64
+cfn_1:
+            call    g_rb
+            ld      (de), a
+            or      a
+            jr      z, cfn_3
+            inc     hl
+            inc     de
+            djnz    cfn_1
+            xor     a
+            ld      (de), a
+cfn_3:
+            ld      hl, LBUF            ; the last part: after the last \ or /
+            ld      d, h
+            ld      e, l
+cfn_4:
+            ld      a, (hl)
+            or      a
+            jr      z, cfn_6
+            inc     hl
+            cp      '\'
+            jr      z, cfn_5
+            cp      '/'
+            jr      nz, cfn_4
+cfn_5:
+            ld      d, h
+            ld      e, l
+            jr      cfn_4
+cfn_6:
+            ex      de, hl
+            call    cf_dfcb
+            jp      pq_parse
+cd_3d:                                  ; open (to read)
+            ld      a, (R_AX)
+            and     3
+            jp      nz, cd_err5
+            call    cf_free
+            jp      c, cd_err4
+            push    af
+            call    cf_name
+            call    f_open
+            jr      c, cd_3dn
+            ld      (ix + 41), #FF
+            ld      (ix + 42), #FF
+cd_hok:
+            pop     af
+            ld      l, a
+            ld      h, 0
+            ld      (R_AX), hl
+            jp      cd_cf0
+cd_3dn:
+            pop     af
+            jp      cd_err2
+cd_3c:                                  ; create (to write)
+            call    cf_free
+            jp      c, cd_err4
+            push    af
+            call    cf_name
+            call    f_make
+            jr      c, cd_3cn
+            ld      (ix + 41), #FF
+            ld      (ix + 42), #FF
+            jr      cd_hok
+cd_3cn:
+            pop     af
+            jp      cd_err5
+cd_3e:                                  ; close
+            ld      a, (R_BX)
+            cp      5
+            jp      c, cd_cf0
+            call    cf_h
+            jp      c, cd_err6
+            call    cf_close
+            jp      cd_cf0
+cd_41:                                  ; delete
+            ld      ix, LBUF + 128
+            call    cf_name
+            call    cf_zero
+            call    cf_dfcb
+            ld      c, 19
+            call    c_bdos
+            inc     a
+            jp      z, cd_err2
+            jp      cd_cf0
+cd_56:                                  ; rename: DS:DX to ES:DI (the BDOS's 23: the new name from 16)
+            ld      ix, LBUF + 128 + 16
+            ld      hl, (R_DX)
+            push    hl
+            ld      hl, (R_DI)
+            ld      (R_DX), hl
+            call    cf_name
+            pop     hl
+            ld      (R_DX), hl
+            ld      ix, LBUF + 128
+            call    cf_name
+            call    cf_dfcb
+            ld      c, 23
+            call    c_bdos
+            inc     a
+            jp      z, cd_err2
+            jp      cd_cf0
+cd_42:                                  ; move the handle's place: AL 0 from the start, 1 from here, 2 from the end
+            call    cf_h
+            jp      c, cd_err6
+            ld      a, (R_AX)
+            or      a
+            jr      z, c42_0
+            dec     a
+            jr      z, c42_1
+            ld      l, (ix + 43)
+            ld      h, (ix + 44)
+            ld      a, (ix + 45)
+            jr      c42_a
+c42_1:
+            ld      l, (ix + 46)
+            ld      h, (ix + 47)
+            ld      a, (ix + 48)
+c42_a:
+            ld      de, (R_DX)
+            add     hl, de
+            ld      e, a
+            ld      a, (R_CX)
+            adc     a, e
+            jr      c42_s
+c42_0:
+            ld      hl, (R_DX)
+            ld      a, (R_CX)
+c42_s:
+            ld      (ix + 46), l
+            ld      (ix + 47), h
+            ld      (ix + 48), a
+            ld      (R_AX), hl
+            ld      l, a
+            ld      h, 0
+            ld      (R_DX), hl
+            jp      cd_cf0
+cd_3f:                                  ; read CX bytes to DS:DX: AX = how many came
+            ld      hl, 0
+            ld      (C_DONE), hl
+            ld      hl, (R_CX)
+            ld      (C_CNT), hl
+            ld      hl, (R_DX)
+            ld      (C_PTR), hl
+            ld      hl, (R_BX)
+            ld      a, h
+            or      l
+            jp      z, cd_3fk
+            ld      a, h
+            or      a
+            jp      nz, cd_err6
+            ld      a, l
+            cp      5
+            jp      c, cd_rwe           ; (1-4: nothing comes)
+            call    cf_h
+            jp      c, cd_err6
+cd_3fl:
+            ld      hl, (C_CNT)
+            ld      a, h
+            or      l
+            jp      z, cd_rwe
+            dec     hl
+            ld      (C_CNT), hl
+            call    ch_pos
+            call    f_rd
+            jp      c, cd_rwe
+            ld      hl, (C_PTR)
+            call    cd_pk
+            ld      (C_PTR), hl
+            call    ch_adv
+            jr      cd_3fl
+ch_pos:                                 ; C_POS = the handle's place
+            ld      a, (ix + 46)
+            ld      (C_POS), a
+            ld      a, (ix + 47)
+            ld      (C_POS + 1), a
+            ld      a, (ix + 48)
+            ld      (C_POS + 2), a
+            ret
+ch_adv:                                 ; the handle's place and the count on one
+            inc     (ix + 46)
+            jr      nz, cha_1
+            inc     (ix + 47)
+            jr      nz, cha_1
+            inc     (ix + 48)
+cha_1:
+            ld      hl, (C_DONE)
+            inc     hl
+            ld      (C_DONE), hl
+            ret
+cd_rwe:
+            ld      hl, (C_DONE)
+            ld      (R_AX), hl
+            jp      cd_cf0
+cd_3fk:                                 ; the keyboard: a line, then CR LF
+            ld      hl, (C_CNT)
+            ld      a, h
+            or      a
+            jr      nz, cd_3fk1
+            ld      a, l
+            cp      3
+            jr      c, cd_rwe
+            sub     2
+            cp      126
+            jr      c, cd_3fk2
+cd_3fk1:
+            ld      a, 125
+cd_3fk2:
+            call    cd_line
+            ld      a, 10
+            call    c_puta
+            ld      a, (LBUF + 1)
+            ld      b, a
+            ld      l, a
+            ld      h, 0
+            inc     hl
+            inc     hl
+            ld      (C_DONE), hl
+            ld      hl, (C_PTR)
+            ld      de, LBUF + 2
+            inc     b
+cd_3fk3:
+            dec     b
+            jr      z, cd_3fk4
+            ld      a, (de)
+            call    cd_pk
+            jr      cd_3fk3
+cd_3fk4:
+            ld      a, 13
+            call    cd_pk
+            ld      a, 10
+            call    cd_pk
+            jr      cd_rwe
+cd_40:                                  ; write CX bytes from DS:DX: AX = how many went
+            ld      hl, 0
+            ld      (C_DONE), hl
+            ld      hl, (R_CX)
+            ld      (C_CNT), hl
+            ld      hl, (R_DX)
+            ld      (C_PTR), hl
+            ld      hl, (R_BX)
+            ld      a, h
+            or      a
+            jp      nz, cd_err6
+            ld      a, l
+            or      a
+            jp      z, cd_rwe
+            cp      5
+            jr      c, cd_40c
+            call    cf_h
+            jp      c, cd_err6
+cd_40l:
+            ld      hl, (C_CNT)
+            ld      a, h
+            or      l
+            jp      z, cd_rwe
+            dec     hl
+            ld      (C_CNT), hl
+            ld      hl, (C_PTR)
+            call    g_rb
+            inc     hl
+            ld      (C_PTR), hl
+            push    af
+            call    ch_pos
+            pop     af
+            call    f_wr
+            jp      c, cd_rwe           ; (it can't be written: what went so far)
+            call    ch_adv
+            jr      cd_40l
+cd_40c:                                 ; the screen
+            ld      hl, (C_CNT)
+            ld      a, h
+            or      l
+            jp      z, cd_rwe
+            dec     hl
+            ld      (C_CNT), hl
+            ld      hl, (C_PTR)
+            call    g_rb
+            inc     hl
+            ld      (C_PTR), hl
+            call    c_puta
+            ld      hl, (C_DONE)
+            inc     hl
+            ld      (C_DONE), hl
+            jr      cd_40c
+cd_44:                                  ; IOCTL 0: what a handle is (0-2 the console)
+            ld      a, (R_AX)
+            or      a
+            jp      nz, cd_err1
+            ld      hl, 0
+            ld      a, (R_BX)
+            cp      3
+            jr      nc, c44_1
+            ld      hl, #80D3
+c44_1:
+            ld      (R_DX), hl
+            jp      cd_cf0
+
+; ---- a name parsed: the text at HL (spaces first; to a separator) into the 12 bytes at DE (the
+; drive, the name, the extension: * fills with ?). HL after it; A = 1 if it has a ? ----
+pq_parse:
+            xor     a
+            ld      (C_T2), a
+pq_1:
+            ld      a, (hl)
+            cp      ' '
+            jr      z, pq_1s
+            cp      9
+            jr      nz, pq_2
+pq_1s:
+            inc     hl
+            jr      pq_1
+pq_2:
+            push    de
+            xor     a
+            ld      (de), a
+            inc     de
+            ld      b, 11
+            ld      a, ' '
+pq_3:
+            ld      (de), a
+            inc     de
+            djnz    pq_3
+            pop     de
+            inc     hl
+            ld      a, (hl)
+            dec     hl
+            cp      ':'
+            jr      nz, pq_4
+            ld      a, (hl)
+            and     #DF
+            sub     'A' - 1
+            ld      (de), a
+            inc     hl
+            inc     hl
+pq_4:
+            inc     de
+            ld      b, 8
+            call    pq_fld
+            ld      a, (hl)
+            cp      '.'
+            jr      nz, pq_e
+            inc     hl
+            ld      b, 3
+            call    pq_fld
+pq_e:
+            ld      a, (C_T2)
+            ret
+pq_fld:                                 ; up to B characters into DE (DE on by B whatever came)
+            ld      a, (hl)
+            call    pq_sep
+            jr      z, pq_pad
+            inc     hl
+            cp      '*'
+            jr      z, pq_star
+            cp      '?'
+            jr      nz, pq_f1
+            ld      c, a
+            ld      a, 1
+            ld      (C_T2), a
+            ld      a, c
+pq_f1:
+            cp      'a'
+            jr      c, pq_f2
+            cp      'z' + 1
+            jr      nc, pq_f2
+            sub     32
+pq_f2:
+            inc     b
+            dec     b
+            jr      z, pq_fld
+            ld      (de), a
+            inc     de
+            dec     b
+            jr      pq_fld
+pq_star:
+            ld      a, 1
+            ld      (C_T2), a
+            inc     b
+            dec     b
+            jr      z, pq_fld
+pq_s2:
+            ld      a, '?'
+            ld      (de), a
+            inc     de
+            djnz    pq_s2
+            jr      pq_fld
+pq_pad:
+            inc     b
+            dec     b
+            ret     z
+pq_p2:
+            inc     de
+            djnz    pq_p2
+            ret
+pq_sep:                                 ; Z: A ends a name
+            push    hl
+            push    bc
+            ld      hl, pq_seps
+            ld      b, pq_sepe - pq_seps
+pq_sp1:
+            cp      (hl)
+            jr      z, pq_sp2
+            inc     hl
+            djnz    pq_sp1
+            inc     b                   ; (NZ)
+pq_sp2:
+            pop     bc
+            pop     hl
+            ret
+pq_seps:    db      0, 13, ' ', 9, '.', ',', ';', '=', '+', '/', '"', '[', ']', ':', '<', '>', '|'
+pq_sepe:
+cd_29:                                  ; parse a name: DS:SI into the FCB at ES:DI
+            ld      hl, (R_SI)
+            ld      de, LBUF
+            ld      b, 80
+c29_1:
+            call    g_rb
+            ld      (de), a
+            inc     hl
+            inc     de
+            cp      13
+            jr      z, c29_2
+            or      a
+            jr      z, c29_2
+            djnz    c29_1
+c29_2:
+            xor     a
+            ld      (de), a
+            ld      hl, LBUF
+            ld      de, LBUF + 128
+            call    pq_parse
+            ld      (R_AX), a
+            ld      de, LBUF            ; SI past what was taken
+            or      a
+            sbc     hl, de
+            ld      de, (R_SI)
+            add     hl, de
+            ld      (R_SI), hl
+            ld      hl, (R_DI)
+            ld      de, LBUF + 128
+            ld      b, 12
+c29_3:
+            ld      a, (de)
+            call    cd_pk
+            djnz    c29_3
+            ret
+
+; ---- DOS 1's FCB calls: the FCB at DS:DX is CP/M's in shape (the drive, the name, the
+; extension); the file open for it is found by its offset. A place in the file is its record x
+; the FCB's record size (128 after an open; 1 gives bytes). ----
+fb_g:                                   ; A = the DOS FCB's byte E
+            ld      hl, (C_FCB)
+            ld      d, 0
+            add     hl, de
+            jp      g_rb
+fb_p:                                   ; the DOS FCB's byte E = A
+            ld      hl, (C_FCB)
+            ld      d, 0
+            add     hl, de
+            jp      g_wb
+fb_name:                                ; IX's FCB: the DOS FCB's drive, name, extension
+            push    ix
+            pop     de
+            ld      hl, (C_FCB)
+            ld      b, 12
+fbn_1:
+            call    g_rb
+            ld      (de), a
+            inc     hl
+            inc     de
+            djnz    fbn_1
+            ret
+fb_set:                                 ; the DOS FCB after an open / a create: block 0, records of 128, its size
+            xor     a
+            ld      e, 12
+            call    fb_p
+            ld      e, 13
+            call    fb_p
+            ld      a, 128
+            ld      e, 14
+            call    fb_p
+            xor     a
+            ld      e, 15
+            call    fb_p
+            ld      a, (ix + 43)
+            ld      e, 16
+            call    fb_p
+            ld      a, (ix + 44)
+            ld      e, 17
+            call    fb_p
+            ld      a, (ix + 45)
+            ld      e, 18
+            call    fb_p
+            xor     a
+            ld      e, 19
+            call    fb_p
+            ld      hl, (C_FCB)
+            ld      (ix + 41), l
+            ld      (ix + 42), h
+            xor     a
+            ld      (R_AX), a
+            ret
+fb_ff:
+            ld      a, #FF
+            ld      (R_AX), a
+            ret
+fb_0:
+            xor     a
+            ld      (R_AX), a
+            ret
+cd_0f:                                  ; open
+            ld      hl, (R_DX)
+            ld      (C_FCB), hl
+            call    cf_find
+            call    nc, cf_close
+            call    cf_free
+            jr      c, fb_ff
+            call    fb_name
+            call    f_open
+            jr      c, fb_ff
+            jp      fb_set
+cd_16:                                  ; create
+            ld      hl, (R_DX)
+            ld      (C_FCB), hl
+            call    cf_find
+            call    nc, cf_close
+            call    cf_free
+            jr      c, fb_ff
+            call    fb_name
+            call    f_make
+            jr      c, fb_ff
+            jp      fb_set
+cd_10:                                  ; close
+            ld      hl, (R_DX)
+            ld      (C_FCB), hl
+            call    cf_find
+            call    nc, cf_close
+            jp      fb_0
+cd_13:                                  ; delete
+            ld      hl, (R_DX)
+            ld      (C_FCB), hl
+            ld      ix, LBUF + 128
+            call    fb_name
+            call    cf_zero
+            call    cf_dfcb
+            ld      c, 19
+            call    c_bdos
+            inc     a
+            jp      z, fb_ff
+            jp      fb_0
+cd_17:                                  ; rename: the new name is at 17 of the DOS FCB (the BDOS's 23: the same shape)
+            ld      hl, (R_DX)
+            ld      de, LBUF + 128
+            ld      b, 32
+c17_1:
+            call    g_rb
+            ld      (de), a
+            inc     hl
+            inc     de
+            djnz    c17_1
+            ld      de, LBUF + 128
+            ld      c, 23
+            call    c_bdos
+            inc     a
+            jp      z, fb_ff
+            jp      fb_0
+cd_11:                                  ; search for the first, 12 the next: the entry found into the DTA as an FCB
+            ld      c, 17
+            jr      c11_1
+cd_12:
+            ld      c, 18
+c11_1:
+            push    bc
+            ld      hl, (R_DX)
+            ld      (C_FCB), hl
+            ld      ix, LBUF + 128
+            call    fb_name
+            call    cf_zero
+            ld      de, FILES + #200 + 128      ; (the third file's buffer: it is read again if it was in use)
+            ld      c, 26
+            call    c_bdos
+            ld      a, #FF
+            ld      (FILES + #200 + 49), a
+            ld      (FILES + #200 + 50), a
+            pop     bc
+            ld      de, LBUF + 128
+            call    c_bdos
+            cp      4
+            jp      nc, fb_ff
+            rrca                        ; x 32: its entry in the DMA
+            rrca
+            rrca
+            add     a, 128
+            ld      e, a
+            ld      d, high (FILES + #200)
+            inc     de
+            ld      hl, (DTA)
+            ld      a, (LBUF + 128)
+            call    cd_pk0              ; (the drive, then the 11 of the name)
+            ld      b, 11
+c11_2:
+            ld      a, (de)
+            and     #7F
+            call    cd_pk
+            djnz    c11_2
+            ld      b, 20
+c11_3:
+            xor     a
+            call    cd_pk0
+            djnz    c11_3
+            jp      fb_0
+cd_pk0:                                 ; the byte A to DS:HL, HL on one (DE, BC kept)
+            push    de
+            call    cd_pk
+            pop     de
+            ret
+cd_24:                                  ; the random record from the block and the record
+            ld      hl, (R_DX)
+            ld      (C_FCB), hl
+            call    fb_rec
+            ld      a, (C_REC)
+            ld      e, 33
+            call    fb_p
+            ld      a, (C_REC + 1)
+            ld      e, 34
+            call    fb_p
+            ld      a, (C_REC + 2)
+            ld      e, 35
+            call    fb_p
+            ret
+fb_rec:                                 ; C_REC = the block x 128 + the record
+            ld      e, 12
+            call    fb_g
+            ld      l, a
+            push    hl
+            ld      e, 13
+            call    fb_g
+            pop     hl
+            ld      h, a
+            xor     a
+            srl     h
+            rr      l
+            rra
+            ld      (C_REC + 1), hl
+            push    af
+            ld      e, 32
+            call    fb_g
+            and     127
+            pop     bc
+            or      b
+            ld      (C_REC), a
+            ret
+fb_rnd:                                 ; C_REC = the random record
+            ld      e, 33
+            call    fb_g
+            ld      (C_REC), a
+            ld      e, 34
+            call    fb_g
+            ld      (C_REC + 1), a
+            ld      e, 35
+            call    fb_g
+            ld      (C_REC + 2), a
+            ret
+fb_cur:                                 ; the block and the record from C_REC
+            ld      a, (C_REC)
+            and     127
+            ld      e, 32
+            call    fb_p
+            ld      hl, (C_REC + 1)
+            ld      a, (C_REC)
+            add     a, a
+            adc     hl, hl
+            push    hl
+            ld      a, l
+            ld      e, 12
+            call    fb_p
+            pop     hl
+            ld      a, h
+            ld      e, 13
+            jp      fb_p
+fb_rs:                                  ; C_RS = the record size (0: 128)
+            ld      e, 14
+            call    fb_g
+            ld      l, a
+            push    hl
+            ld      e, 15
+            call    fb_g
+            pop     hl
+            ld      h, a
+            or      l
+            jr      nz, fbr_1
+            ld      l, 128
+fbr_1:
+            ld      (C_RS), hl
+            ret
+fb_inc:                                 ; C_REC on one
+            ld      hl, C_REC
+            inc     (hl)
+            ret     nz
+            inc     hl
+            inc     (hl)
+            ret     nz
+            inc     hl
+            inc     (hl)
+            ret
+; one record at C_REC read to the DTA at C_PTR (on by its size): A = 0 all of it, 1 none (the
+; end), 3 part of it (the rest 0)
+fb_rd1:
+            call    f_mul
+            ld      hl, (C_RS)
+            ld      (C_CNT), hl
+            ld      hl, 0
+            ld      (C_DONE), hl
+fr1_1:
+            call    f_rd
+            jr      c, fr1_e
+            ld      hl, (C_PTR)
+            call    cd_pk
+            ld      (C_PTR), hl
+            call    f_pinc
+            ld      hl, (C_DONE)
+            inc     hl
+            ld      (C_DONE), hl
+            ld      hl, (C_CNT)
+            dec     hl
+            ld      (C_CNT), hl
+            ld      a, h
+            or      l
+            jr      nz, fr1_1
+            xor     a
+            ret
+fr1_e:
+            ld      hl, (C_DONE)
+            ld      a, h
+            or      l
+            ld      a, 1
+            ret     z
+fr1_p:
+            ld      hl, (C_CNT)
+            ld      a, h
+            or      l
+            ld      a, 3
+            ret     z
+            dec     hl
+            ld      (C_CNT), hl
+            ld      hl, (C_PTR)
+            xor     a
+            call    cd_pk
+            ld      (C_PTR), hl
+            jr      fr1_p
+; one record at C_REC written from the DTA at C_PTR: A = 0, or 1 (it can't be)
+fb_wr1:
+            call    f_mul
+            ld      hl, (C_RS)
+            ld      (C_CNT), hl
+fw1_1:
+            ld      hl, (C_PTR)
+            call    g_rb
+            inc     hl
+            ld      (C_PTR), hl
+            call    f_wr
+            ld      a, 1
+            ret     c
+            call    f_pinc
+            ld      hl, (C_CNT)
+            dec     hl
+            ld      (C_CNT), hl
+            ld      a, h
+            or      l
+            jr      nz, fw1_1
+            xor     a
+            ret
+fb_in:                                  ; the FCB at DS:DX: its file (IX), its record size, the DTA; carry: not open
+            ld      hl, (R_DX)
+            ld      (C_FCB), hl
+            call    cf_find
+            ret     c
+            call    fb_rs
+            ld      hl, (DTA)
+            ld      (C_PTR), hl
+            or      a
+            ret
+cd_14:                                  ; read the next record
+            call    fb_in
+            jr      c, fb_a1
+            call    fb_rec
+            call    fb_rd1
+            ld      (R_AX), a
+            cp      1
+            ret     z
+            call    fb_inc
+            jp      fb_cur
+fb_a1:
+            ld      a, 1
+            ld      (R_AX), a
+            ret
+cd_15:                                  ; write the next record
+            call    fb_in
+            jr      c, fb_a1
+            call    fb_rec
+            call    fb_wr1
+            ld      (R_AX), a
+            or      a
+            ret     nz
+            call    fb_inc
+            jp      fb_cur
+cd_21:                                  ; read the random record
+            call    fb_in
+            jr      c, fb_a1
+            call    fb_rnd
+            call    fb_cur
+            call    fb_rd1
+            ld      (R_AX), a
+            ret
+cd_22:                                  ; write the random record
+            call    fb_in
+            jr      c, fb_a1
+            call    fb_rnd
+            call    fb_cur
+            call    fb_wr1
+            ld      (R_AX), a
+            ret
+cd_27:                                  ; read CX records from the random record: CX = how many came
+            call    fb_in
+            jr      c, fb_a1
+            call    fb_rnd
+            ld      hl, (R_CX)
+            ld      (C_T1), hl
+            ld      hl, 0
+            ld      (R_CX), hl
+            xor     a
+            ld      (R_AX), a
+c27_1:
+            ld      hl, (C_T1)
+            ld      a, h
+            or      l
+            jr      z, c27_e
+            dec     hl
+            ld      (C_T1), hl
+            call    fb_rd1
+            or      a
+            jr      z, c27_2
+            ld      (R_AX), a
+            cp      1
+            jr      z, c27_e
+            call    c27_3               ; (a part record counts)
+            jr      c27_e
+c27_2:
+            call    c27_3
+            jr      c27_1
+c27_3:
+            call    fb_inc
+            ld      hl, (R_CX)
+            inc     hl
+            ld      (R_CX), hl
+            ret
+c27_e:
+            ld      a, (C_REC)
+            ld      e, 33
+            call    fb_p
+            ld      a, (C_REC + 1)
+            ld      e, 34
+            call    fb_p
+            ld      a, (C_REC + 2)
+            ld      e, 35
+            call    fb_p
+            jp      fb_cur
+cd_28:                                  ; write CX records from the random record (CX 0: the file's size set - nothing to do)
+            call    fb_in
+            jp      c, fb_a1
+            call    fb_rnd
+            ld      hl, (R_CX)
+            ld      (C_T1), hl
+            ld      hl, 0
+            ld      (R_CX), hl
+            xor     a
+            ld      (R_AX), a
+c28_1:
+            ld      hl, (C_T1)
+            ld      a, h
+            or      l
+            jr      z, c27_e
+            dec     hl
+            ld      (C_T1), hl
+            call    fb_wr1
+            or      a
+            jr      z, c28_2
+            ld      (R_AX), a
+            jr      c27_e
+c28_2:
+            call    c27_3
+            jr      c28_1
+cd_23:                                  ; a file's size in records (the FCB's record size) into its random record
+            ld      hl, (R_DX)
+            ld      (C_FCB), hl
+            call    cf_free
+            jp      c, fb_ff
+            call    fb_name
+            call    f_open
+            jp      c, fb_ff
+            call    fb_rs
+            ld      l, (ix + 43)        ; the size + the record size - 1 ...
+            ld      h, (ix + 44)
+            ld      a, (ix + 45)
+            ld      de, (C_RS)
+            dec     de
+            add     hl, de
+            adc     a, 0
+            inc     de
+            ld      (C_M), hl
+            ld      (C_M + 2), a
+            ld      hl, 0               ; ... over the record size, by taking it off
+            ld      (C_REC), hl
+            xor     a
+            ld      (C_REC + 2), a
+c23_1:
+            ld      hl, (C_M)
+            or      a
+            sbc     hl, de
+            ld      a, (C_M + 2)
+            sbc     a, 0
+            jr      c, c23_2
+            ld      (C_M), hl
+            ld      (C_M + 2), a
+            push    de
+            call    fb_inc
+            pop     de
+            jr      c23_1
+c23_2:
+            call    cf_close
+            ld      a, (C_REC)
+            ld      e, 33
+            call    fb_p
+            ld      a, (C_REC + 1)
+            ld      e, 34
+            call    fb_p
+            ld      a, (C_REC + 2)
+            ld      e, 35
+            call    fb_p
+            jp      fb_0
+cd_26:                                  ; a PSP made at segment DX: a copy of the program's
+            ld      hl, (R_DX)
+            ld      de, (COMSEG)
+            or      a
+            sbc     hl, de
+            add     hl, hl
+            add     hl, hl
+            add     hl, hl
+            add     hl, hl
+            ex      de, hl
+            ld      hl, 0
+            ld      b, 0
+c26_1:
+            call    g_rb
+            ex      de, hl
+            call    g_wb
+            ex      de, hl
+            inc     hl
+            inc     de
+            djnz    c26_1
+            ret
+cd_0c:                                  ; the keys waiting dropped, then call AL (01 06 07 08 0A)
+            ld      a, (R_AX)
+            cp      #0B
+            ret     nc
+            or      a
+            ret     z
+            ld      (R_AX + 1), a
+            jp      c_i21
+cd_37:                                  ; the switch character: /
+            ld      a, '/'
+            ld      (R_DX), a
+            xor     a
+            ld      (R_AX), a
+            ret
+            endif
+
+; ---- opcode -> handler (tools/mk86.js: an opcode's word in the image, and HTAB; the rest: h_bad) ----
 ;@op 00 h_e8_0
 ;@op 01 h_ev_0
 ;@op 02 h_g8_0

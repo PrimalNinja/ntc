@@ -607,7 +607,10 @@ VB5 / VB6 style. Differences from VB are listed after each part.
   array, and a descriptor holds the current bounds. 1 dimension. `Erase` of a fixed array
   clears it.
   A dynamic array of a Type works too (each field array gets the ReDim).
-- `#Const`, `#If ... Then / #ElseIf / #Else / #End If`.
+- `#Const`, `#If ... Then / #ElseIf / #Else / #End If`. A `Const` can take a `#Const`'s value
+  (`#Const ROOMS = 300` ... `Const N = ROOMS`): a name `Const`'s value does not find among
+  the constants is looked for among the `#Const`s (the program's and the compile's own). A
+  library class sizes its arrays that way from the program: `#Const TREE_NODES = 1000`.
 
 Long: a separate keyword set (`kw_l_*`), every argument an address, 4 bytes low byte first.
 An expression is Long when a Long variable, function, array or a literal over 65535 is in
@@ -836,12 +839,15 @@ drive calls (24, 25, 14). Neither can list volumes: `Volumes` is what the platfo
 plus every volume used successfully (SelectVolume, or a Load / Save with "C:NAME").
 `Capability("CPMVERSION")`: BDOS 12. CP/M: everything, through
 BDOS FCBs and random records (`ntc_plat_cpm.asm`, section `ntc_plat_fs`: two handles plus
-a slot for the whole-file calls, 170 bytes each). CPC firmware: Load / Save through the
+a slot for the whole-file calls, 170 bytes each; `Option Files n` in the program: n handles,
+1-16). CPC firmware: Load / Save through the
 cassette calls (CAS IN / OUT DIRECT: disc with AMSDOS, else tape), and one open file
 (handle 1: CAS IN CHAR / CAS TEST EOF for ForRead, CAS OUT CHAR for ForWrite - an ASCII file
 as BASIC's OPENOUT makes; section `ntc_plat_fsseq`, sharing the 2K buffer, so Load / Save
 give Failed while it is open; `fs_hmode` is in `ntc_plat_fs`). cpcmin: the same; its
-`ntc_plat_fsseq` is `@ramonly` (below). CPC hardware and test: none yet. The file routines run on the real stack with interrupts on (`fs_go`), like the
+`ntc_plat_fsseq` is `@ramonly` (below). `Option Files 2` on cpcfw: a file read (handle 1) and a file
+written (handle 2) at once, as the firmware allows; the written one has 2K more of its own
+(`fs_buf2`), and `fs_hmode` is then two bits. CPC hardware and test: none yet. The file routines run on the real stack with interrupts on (`fs_go`), like the
 other host calls; `ntc_capfind` (in `ntc_lib.asm`) searches a class's capability table and
 leaves Z set when found. Details in `userguide.md` section 17.
 

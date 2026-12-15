@@ -1498,6 +1498,9 @@ lit_2:			dc.w 2
 lit_0:			dc.w 0
 lit_1:			dc.w 1
 vp_arr_mem:			dc.w (arr_mem)&$FFFF	; VarPtr: the address, 16 bits (RAM from $FF8000)
+lit_56:			dc.w 56
+lit_112:			dc.w 112
+lit_152:			dc.w 152
 lit_m32255:			dc.w -32255
 lit_3:			dc.w 3
 lit_64:			dc.w 64
@@ -2989,6 +2992,7 @@ tmp0:			dc.w 0
 tmp1:			dc.w 0
 tmp2:			dc.w 0
 tmp3:			dc.w 0
+tmp4:			dc.w 0
 			dc.b 160			; capacity
 stmp0:			ds.b 161
 			even
@@ -3036,10 +3040,13 @@ arr_disp		equ ntc_bss + 4144		; 2048 bytes
 arr_kp		equ ntc_bss + 6192		; 16 bytes
 arr_keymap		equ ntc_bss + 6208		; 32 bytes
 arr_graphics_m_sh		equ ntc_bss + 6240		; 1120 bytes
-arr_vdp_spr		equ ntc_bss + 7360		; 1024 bytes
-arr_vdp_pmap		equ ntc_bss + 8384		; 512 bytes
-arr_vdp_lst		equ ntc_bss + 8896		; 256 bytes
-arr_vdp_bw		equ ntc_bss + 9152		; 8 bytes
-ntc_bss_size	equ 9160
+arr_vdp_spr		equ ntc_bss + 7360		; 2496 bytes
+arr_vdp_pmap		equ ntc_bss + 9856		; 512 bytes
+arr_vdp_lst		equ ntc_bss + 10368		; 624 bytes
+arr_vdp_bw		equ ntc_bss + 10992		; 8 bytes
+arr_vdp_btp		equ ntc_bss + 11000		; 10 bytes
+arr_vdp_brw		equ ntc_bss + 11010		; 8 bytes
+arr_vdp_bof		equ ntc_bss + 11018		; 8 bytes
+ntc_bss_size	equ 11026
 ntc_free	equ ntc_bss + ntc_bss_size	; the first free byte (heap, Memory tables)
 ntc_memtab	equ ntc_free		; the Memory class's tables

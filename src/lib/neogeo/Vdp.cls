@@ -8,23 +8,28 @@
 ' Sprites 1-380; one further on in VRAM is in front. The tiles are the cartridge's C ROM
 ' (tools/neogeo/ngtiles.js makes it from pictures; test/ngbuild.js --crom).
 '
-' THE GAME'S SPRITES: a table in RAM (Sat: 128 entries of 4 words, the X68000's form, so a game's
-' sprite code is the same on both):
+' THE GAME'S SPRITES: a table in RAM (Sat: 4 words an entry, the X68000's form, so a game's
+' sprite code is the same on both; 128 entries unless Sprites n says how many, 1-312: every
+' sprite the backdrop does not use):                                                <--- CHANGED
 '   word 0   x + 16        word 1   y + 16
 '   word 2   VR HR - - CCCC PPPPPPPP   (the flips, the palette block 0-15, the pattern 0-255)
 '   word 3   3 shown / 0 not
 ' with the game's 256 x 192 picture at x 0, y 32 of that (so it sits in the middle of the Neo
 ' Geo's screen, from 32, 16). Update (once a frame) sends the table to sprites 100-227 (entry 0
 ' in front): pattern p is the C ROM tile Map gives it, block b is palette 16 + b.
+' After Sprites n: up to 128 entries are sprites 228 - n to 227 (entry 0 still 227); more are
+' sprites 69 to 68 + n (entry 0 the last, in front), so with 312 the table is sprites 69-380.
+' The Neo Geo shows 96 sprites on one line.                                         <--- NEW
 '
-' THE BACKDROP: sprites 1-68, a 256 x 192 picture in four bands (lines 0-55, 56-111, 112-151,
-' 152-191) each scrolled sideways on its own (Back, Bands). ngtiles.js --backdrop cuts a picture
-' into its 224 tiles and 224 palettes (palettes 32-255).
+' THE BACKDROP: sprites 1-68, a 256 x 192 picture in up to four bands, each scrolled sideways on
+' its own (Back, Bands): lines 0-55, 56-111, 112-151 and 152-191 unless BackLines gives other
+' lines. ngtiles.js --backdrop cuts a picture into its 224 tiles and 224 palettes (palettes
+' 32-255); its --bands takes the same lines as BackLines.                           <--- CHANGED
 ' A scrolled band's columns stand up to 15 pixels past the picture's left and right edges (x 32
 ' and 288): a game covers the screen's two sides with fix layer cells (Fill).
 '
-' ANY SPRITE, straight (69-99 and 228-380 are free of the two above): Strip, Place, Shrink, Join,
-' Hide.
+' ANY SPRITE, straight (69-99 and 228-380 are free of the two above while the table is 128):
+' Strip, Place, Shrink, Join, Hide.
 '
 ' PALETTES: Colors, Color, Backdrop; Rgb makes a colour. Entry p * 16 + k is palette p's colour k;
 ' palettes 0-15 are the fix layer's (0 is NTC's console: colour 1 white).
@@ -32,11 +37,15 @@
 ' VRAM is written from the program as it runs (the Neo Geo lets the 68000 at it at any time).
 Option Explicit
 
-Private spr(511) As Integer            ' the sprite table (128 x 4 words)
+Private spr(1247) As Integer           ' the sprite table (312 x 4 words)               <--- CHANGED (was 511: 128 entries)
+Private nspr As Integer                ' how many entries it has (Sprites: 128 unless said)   <--- NEW
+Private sfirst As Integer              ' the sprite its last entry is (100 unless Sprites moved it) <--- NEW
 Private pmap(255) As Integer           ' pattern -> its C ROM tile
-Private lst(127) As Integer            ' each entry's flips, block and pattern as last sent (-1: send it)
+Private lst(311) As Integer            ' each entry's flips, block and pattern as last sent (-1: send it)
 Private bt As Integer                  ' the backdrop's first tile
 Private bw(3) As Integer               ' each band's wrap sprite: the column it shows now
+Private btp(4) As Integer              ' the bands' tops (btp(4) = 192); 0 in btp(4): not set yet    <--- NEW
+Private brw(3) As Integer, bof(3) As Integer   ' each band's tiles down, its first tile            <--- NEW
 
 ' ---------------------------------------------------------------- VRAM
 ' VAddr a: VRAM's address a, VMod m: the step after each word, VPut v: a word written there
@@ -93,6 +102,7 @@ Public Sub Init()
     For intI = 0 To 255
         pmap(intI) = intI
     Next intI
+    If nspr = 0 Then nspr = 128 : sfirst = 100                    ' <--- NEW
     Forget
     HideAll
     Update
@@ -108,7 +118,25 @@ Public Function Sat() As Long
 #endasm
 End Function
 
-' Sprite n, x, y, c, p: the table's entry n (0-127): x, y the game's picture's (top left; the
+' Sprites n: the table has n entries (1-312; 128 until this is called). Every sprite of the old
+' table is hidden first and the new one starts hidden. Up to 128: sprites 228 - n to 227; more:
+' sprites 69 to 68 + n (so Strip / Place have what is left above them).               <--- NEW
+Public Sub Sprites(ByVal n As Integer)
+    If n < 1 Then n = 1
+    If n > 312 Then n = 312
+    If nspr = 0 Then nspr = 128 : sfirst = 100
+    HideAll : Update
+    nspr = n
+    If n <= 128 Then sfirst = 228 - n Else sfirst = 69
+    Forget : HideAll : Update
+End Sub
+
+' Count(): how many entries the table has                                              <--- NEW
+Public Function Count() As Integer
+    Count = nspr
+End Function
+
+' Sprite n, x, y, c, p: the table's entry n (0 to Count() - 1): x, y the game's picture's (top left; the
 ' picture's 0, 0 is the screen's 32, 16); c its flips, block and pattern; p 3 shown, 0 not. (As the
 ' X68000's Vdp.Sprite.)
 Public Sub Sprite(ByVal n As Integer, ByVal x As Integer, ByVal y As Integer, ByVal c As Integer, ByVal p As Integer)
@@ -120,7 +148,7 @@ End Sub
 
 Public Sub HideAll()
     Dim intI As Integer
-    For intI = 0 To 127
+    For intI = 0 To nspr - 1                                      ' <--- CHANGED (was 127)
         spr(intI * 4 + 3) = 0
     Next intI
 End Sub
@@ -137,12 +165,12 @@ End Sub
 ' Forget: every sprite's tile sent again at the next Update
 Private Sub Forget()
     Dim intI As Integer
-    For intI = 0 To 127
+    For intI = 0 To 311                                           ' <--- CHANGED (was 127)
         lst(intI) = -1
     Next intI
 End Sub
 
-' Update: the table to the sprites 100-227 (their tile, palette and flips, when they changed; y
+' Update: the table to its sprites (100-227 unless Sprites moved it: their tile, palette and flips, when they changed; y
 ' and 1 tall, or 0 tall: hidden; x)
 Public Sub Update()
 #asm
@@ -151,8 +179,13 @@ Public Sub Update()
             lea {lst}, a4
             lea $3C0000, a2
             move.w #1, 4(a2)
-            move.w #227*64, d6          ; entry 0: sprite 227
-            moveq #127, d7
+            move.w {sfirst}, d6         ; entry 0: the table's last sprite (227)   <--- CHANGED (was #227*64)
+            add.w {nspr}, d6
+            subq.w #1, d6
+            lsl.w #6, d6
+            move.w {nspr}, d7           ;                                          <--- CHANGED (was #127)
+            subq.w #1, d7
+            move.w d7, d5               ; D5 = the entries - 1
 vu_s1:
             tst.w 6(a1)
             beq vu_s1n
@@ -182,10 +215,14 @@ vu_s1n:
             addq.l #2, a4
             subi.w #64, d6
             dbra d7, vu_s1
-            lea {spr}, a1               ; SCB3 (y, height) for sprites 100 on: entries 127 down
-            adda.w #127*8, a1
-            move.w #$8200+100, (a2)
-            moveq #127, d7
+            lea {spr}, a1               ; SCB3 (y, height) from the first sprite on: the entries, last down
+            move.w d5, d0               ;                                          <--- CHANGED (was #127*8)
+            lsl.w #3, d0
+            adda.w d0, a1
+            move.w {sfirst}, d0         ;                                          <--- CHANGED (was #$8200+100)
+            addi.w #$8200, d0
+            move.w d0, (a2)
+            move.w d5, d7
 vu_s3:
             moveq #0, d0
             tst.w 6(a1)
@@ -200,9 +237,13 @@ vu_s3h:
             subq.l #8, a1
             dbra d7, vu_s3
             lea {spr}, a1               ; SCB4 (x)
-            adda.w #127*8, a1
-            move.w #$8400+100, (a2)
-            moveq #127, d7
+            move.w d5, d0               ;                                          <--- CHANGED (was #127*8)
+            lsl.w #3, d0
+            adda.w d0, a1
+            move.w {sfirst}, d0
+            addi.w #$8400, d0
+            move.w d0, (a2)
+            move.w d5, d7
 vu_s4:
             move.w (a1), d0             ; the screen's x = the table's + 16
             addi.w #16, d0
@@ -283,26 +324,39 @@ End Sub
 
 ' ---------------------------------------------------------------- the backdrop
 ' the bands: their tops (the paper's lines), heights in tiles, first tiles (as ngtiles.js --backdrop cuts them)
+' BackLines t1, t2, t3: the tops of bands 1, 2 and 3 (band 0's is line 0), going up; 192 for a
+' band there is not (BackLines 96, 192, 192: two bands). Before Back, with the same lines given
+' to ngtiles.js --bands. A band is its height / 16 tiles down, rounded up; the four may come to
+' 14 at most (the backdrop's 224 tiles): lines that come to more, or do not go up, are not
+' taken (False back). Not called: 56, 112, 152.                                         <--- NEW
+Public Function BackLines(ByVal t1 As Integer, ByVal t2 As Integer, ByVal t3 As Integer) As Integer
+    Dim intB As Integer, intN As Integer
+    BackLines = False
+    If t1 < 1 Or t2 < t1 Or t3 < t2 Or t3 > 192 Then Exit Function
+    If (t1 + 15) \ 16 + (t2 - t1 + 15) \ 16 + (t3 - t2 + 15) \ 16 + (192 - t3 + 15) \ 16 > 14 Then Exit Function
+    btp(0) = 0 : btp(1) = t1 : btp(2) = t2 : btp(3) = t3 : btp(4) = 192
+    intN = 0
+    For intB = 0 To 3
+        brw(intB) = (btp(intB + 1) - btp(intB) + 15) \ 16
+        bof(intB) = intN
+        intN = intN + brw(intB) * 16
+    Next intB
+    BackLines = True
+End Function
+
 Private Function BTop(ByVal b As Integer) As Integer
-    Select Case b
-        Case 0: BTop = 0
-        Case 1: BTop = 56
-        Case 2: BTop = 112
-        Case Else: BTop = 152
-    End Select
+    If btp(4) = 0 Then BackLines 56, 112, 152                      ' <--- CHANGED (were fixed: 0, 56, 112, 152)
+    BTop = btp(b)
 End Function
 
 Private Function BRows(ByVal b As Integer) As Integer
-    If b < 2 Then BRows = 4 Else BRows = 3
+    If btp(4) = 0 Then BackLines 56, 112, 152                      ' <--- CHANGED (were fixed: 4, 4, 3, 3)
+    BRows = brw(b)
 End Function
 
 Private Function BOff(ByVal b As Integer) As Integer
-    Select Case b
-        Case 0: BOff = 0
-        Case 1: BOff = 64
-        Case 2: BOff = 128
-        Case Else: BOff = 176
-    End Select
+    If btp(4) = 0 Then BackLines 56, 112, 152                      ' <--- CHANGED (were fixed: 0, 64, 128, 176)
+    BOff = bof(b)
 End Function
 
 ' Back tile, pal: the backdrop from C ROM tile `tile` on (224 tiles: tools/neogeo/ngtiles.js --backdrop), its 224

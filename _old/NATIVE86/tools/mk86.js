@@ -1,5 +1,5 @@
 // tools/mk86.js - builds a NATIVE86 program: an 8086 .COM laid out as a doubled image, with the
-// engine (src/n86.asm) packed round the stubs, for the CPC (a disc) and the ZX Spectrum Next (a NEX).
+// engine (src/n86.asm) packed into the pages, for the CPC (a disc) and the ZX Spectrum Next (a NEX).
 // (c) 2026 Cyborg Unicorn Pty Ltd
 //
 //   node tools/mk86.js prog.com [--name=NAME] [--cpc] [--next] [--smc]     (both when neither is given)
@@ -8,12 +8,12 @@
 //          the image too; slower. Without it: the no-SMC build (writes go to the data only).
 //
 // The code (64K: the CPC's main RAM less the window at &4000, the Next's pages 32-39 less slot 2):
-// every page &NN00 has a 3-byte stub, JP to opcode NN's handler (h_bad when there is none), except
-// &0F (the variables), &D8-&DF (the font, io, the ModR/M tables), &F1 (the shadow return stack)
-// and the window's pages (CPC &40-&7F, Next &40-&5F). The engine's blocks (each up to 253 bytes)
-// are packed into the pages' free bytes, never in &40-&7F; then the image fills what is left:
-//   - each 8086 byte is a word: the byte as the high byte, &00 as the low (an opcode's word is its
-//     handler's page: RET goes there); the window's opcodes' words are their handlers' addresses
+// <--- CHANGED (20261212)  no stubs. Fixed pages: &0F (the variables), &D8-&DF (the font, io, the
+// ModR/M tables), &F1 (the shadow return stack), &F2-&F3 (HTAB), &F4 (NOPs, on to JP h_bad at
+// &F500) and the window's pages (CPC &40-&7F, Next &40-&5F). The engine's blocks (each up to 256
+// bytes) are packed into the pages' free bytes, never in &40-&7F; then the image fills what is left:
+//   - an opcode's word is its handler's address (RET goes there; none: &F4NN); every other 8086
+//     byte's word has the byte as its high byte, &00 as the low
 //   - pre-baked: a Jcc / LOOP / JMP's target operand is the target's physical address; CALL rel16's
 //     two operand words are the target (physical) and the return (guest IP); CALL r/m (FF /2) gets
 //     an extra word, the return (guest IP)
@@ -26,10 +26,11 @@
 var fs = require('fs'), path = require('path'), cp = require('child_process');
 var X = require('./x86dec.js');
 var ROOT = path.join(__dirname, '..');
-var SJ = '/home/claude/tools/sjasmplus/sjasmplus';
+var SJ = process.env.SJASMPLUS || '/home/claude/tools/sjasmplus/sjasmplus';		// <--- CHANGED (20261211: SJASMPLUS names it)
 var args = process.argv.slice(2).filter(function (a) { return a[0] != '-'; });
 var opts = {}; process.argv.slice(2).filter(function (a) { return a[0] == '-'; }).forEach(function (a) { var m = /^--([^=]+)(?:=(.*))?$/.exec(a); opts[m[1]] = m[2] === undefined ? true : m[2]; });
-if (!args.length) { console.log('node tools/mk86.js prog.com [--name=NAME] [--cpc] [--next] [--smc]'); process.exit(1); }
+if (opts.cyb) { buildCyb(); process.exit(0); }		// <--- NEW (20261211)  node tools/mk86.js --cyb: CyborgOS's N86.CYB (no .COM: it loads one when it runs)
+if (!args.length) { console.log('node tools/mk86.js prog.com [--name=NAME] [--cpc] [--next] [--smc]\nnode tools/mk86.js --cyb     (build/cyb/N86.CYB: the engine for a CyborgOS slot)'); process.exit(1); }
 var SMC = !!opts.smc;				// the SMC build: writes to the code change the image too
 var COMFILE = args[0];
 var NAME = (opts.name || path.basename(COMFILE).replace(/\..*$/, '')).toUpperCase().slice(0, 8);
@@ -115,7 +116,10 @@ function build(plat) {
 	// pages with no stub: &0F the variables, &D8-&DF the font, io, the ModR/M tables, &F1 the
 	// shadow return stack; the window's pages (CPC &40-&7F, Next &40-&5F): no stubs, no code,
 	// no image - its opcodes' words are their handlers' addresses
-	var reserved = {}; reserved[0x0F] = 1; reserved[0xF1] = 1;
+	// <--- CHANGED (20261212)  no stubs: an opcode's word in the image is its handler's address. &F2-&F3: HTAB
+	// (every opcode's handler: the SMC build patches an opcode's word from it); &F4: 256 NOPs, then
+	// JP h_bad at &F500 - an opcode with no handler has the word &F4NN, so h_bad can say which.
+	var reserved = {}; reserved[0x0F] = 1; reserved[0xF1] = 1; reserved[0xF2] = 1; reserved[0xF3] = 1; reserved[0xF4] = 1;
 	for (var p2 = 0xD8; p2 <= 0xDF; p2++) reserved[p2] = 1;
 	var winHi = plat == 'CPC' ? 0x7F : 0x5F;
 	for (var p3 = 0x40; p3 <= winHi; p3++) reserved[p3] = 1;
@@ -123,10 +127,10 @@ function build(plat) {
 	// the blocks' sizes
 	var me = asm(plat, 'measure');
 	var bl = blocks.map(function (b) { return { b: b, size: me.syms['__e_' + b.name] - me.syms['__s_' + b.name] }; });
-	bl.forEach(function (x) { if (x.size > 253) throw new Error('block ' + x.b.name + ' is ' + x.size + ' bytes (253 at most)'); });
+	bl.forEach(function (x) { if (x.size > 256) throw new Error('block ' + x.b.name + ' is ' + x.size + ' bytes (256 at most)'); });	// <--- CHANGED (20261212: was 253)
 	// pack them: the biggest first, into the pages' free bytes (code: not &40-&7F; tramp: &00-&07)
 	var free = [];
-	for (var pg = 0; pg < 256; pg++) free[pg] = reserved[pg] ? 0 : 253;
+	for (var pg = 0; pg < 256; pg++) free[pg] = reserved[pg] ? 0 : (pg == 0xF5 ? 253 : 256);	// <--- CHANGED (20261212: whole pages; &F500: JP h_bad)
 	var place = {}, used = [];
 	bl.slice().sort(function (a, b) { return b.size - a.size; }).forEach(function (x) {
 		if (x.size == 0) { place[x.b.name] = 0xFF03; return; }
@@ -142,13 +146,8 @@ function build(plat) {
 		}
 		throw new Error('no room for block ' + x.b.name);
 	});
-	// the stubs
-	var stubs = [];
-	for (var op = 0; op < 256; op++) {
-		if (reserved[op]) continue;
-		stubs.push('            org     #' + hex(op * 256));
-		stubs.push('            jp      ' + (ops[op] || 'h_bad'));
-	}
+	// <--- CHANGED (20261212)  no stubs. The one fixed jump: &F500, where the NOPs of page &F4 run on to
+	var stubs = ['            org     #F500', '            jp      h_bad'];
 	var r = asm(plat, 'place', place, stubs);
 	var S = r.syms, img = Buffer.from(r.bin);
 	// check the blocks landed where packed (sizes unchanged)
@@ -159,9 +158,12 @@ function build(plat) {
 	for (var pg2 = 0; pg2 < 256; pg2++) {
 		if (reserved[pg2]) continue;
 		var start = pg2 * 256 + 256 - free[pg2];		// (the blocks filled from the page's start + 3)
-		if (pg2 * 256 + 256 - start >= 8) gaps.push([start, pg2 * 256 + 256]);
+		if (pg2 * 256 + 256 - start < 8) continue;
+		var lastGap = gaps[gaps.length - 1];
+		if (lastGap && lastGap[1] == start) lastGap[1] = pg2 * 256 + 256;	// <--- NEW (20261212)  free pages side by side: one part (no GOTO between them)
+		else gaps.push([start, pg2 * 256 + 256]);
 	}
-	// (the blocks were put from &NN03 up, so each page's free part is its end)
+	// (the blocks were put from each page's start up, so its free part is its end)
 	var gi = 0, pos = gaps[0][0], end = gaps[0][1];
 	var phys = new Map(), laid = [], fix = [];
 	function room() { return Math.floor((end - pos) / 2); }
@@ -192,7 +194,7 @@ function build(plat) {
 			}
 			phys.set(i.ip, pos);
 			w.forEach(function (x, n) {
-				if (x.t == 'b' && n == 0 && windowed(x.v)) put(S[ops[x.v] || 'h_bad']);
+				if (x.t == 'b' && n == 0) put(ops[x.v] ? S[ops[x.v]] : 0xF400 + x.v);	// <--- CHANGED (20261212)  the handler's address (none: &F4NN)
 				else if (x.t == 'b') put(x.v << 8);
 				else if (x.t == 'v') put(x.v);
 				else { fix.push([pos, i.target]); put(0); }
@@ -227,7 +229,7 @@ function build(plat) {
 	}
 	fs.readFileSync(path.join(ROOT, 'assets', 'font.bin')).copy(img, S.FONT);
 	// the window's opcodes' handlers (the SMC build patches an opcode word from it)
-	for (var hop = 0x40; hop <= winHi; hop++) img.writeUInt16LE(S[ops[hop] || 'h_bad'], S.HTAB + (hop - 0x40) * 2);
+	for (var hop = 0; hop < 256; hop++) img.writeUInt16LE(ops[hop] ? S[ops[hop]] : 0xF400 + hop, S.HTAB + hop * 2);	// <--- CHANGED (20261212: every opcode)
 	// the SMC build's byte map: each code byte's word in the image, its kind
 	var smap = null;
 	if (SMC) {
@@ -326,4 +328,71 @@ if (built.NEXT) {
 	var nexf = path.join(OUT, NAME + '.NEX');
 	fs.writeFileSync(nexf, nex);
 	console.log('Next: ' + path.relative(ROOT, nexf) + ' - ' + N.info.instructions + ' instructions, image ' + N.info.imageBytes + ' of ' + N.info.capacity + ' bytes, engine ' + N.info.engineBytes + ' bytes in ' + N.info.blocks + ' blocks, map ' + N.info.mapEntries + ', entry &' + hex(N.info.entry));
+}
+
+// ---- <--- NEW (20261211)  CyborgOS: N86.CYB ----
+// One engine for a CyborgOS slot (src/n86.asm with CYB defined): it loads an 8086 .COM from a
+// CyborgOS drive and lays its image out itself as the program runs, so nothing of a program is
+// built here. The engine's blocks go one after the other from CODEORG (no stubs: every opcode's
+// word in the image is its handler's address, from HTAB); this fills the tables: HTAB (each
+// opcode's handler), CLS (each opcode's class, from tools/x86dec.js's table: what the layout
+// needs to know of it), the ModR/M tables. N86.CYB is the slot's memory from &0100 to the
+// engine's end, behind the 128-byte AMSDOS header a .CYB has.
+//   CLS: bits 0-1 the immediate's bytes, bit 2 a ModR/M byte, bits 4-7 the kind: 0 plain, 1 a
+//   rel8 branch, 2 JMP rel8, 3 JMP rel16, 4 CALL rel16, 5 the run ends after it (RET, HLT), 6 no
+//   handler, 7 F6, 8 F7 (TEST has an immediate), 9 FF (CALL / JMP r/m), 10 INT
+function buildCyb() {
+	var fs = require('fs'), path = require('path'), cp = require('child_process');
+	var X = require('./x86dec.js');
+	var ROOT = path.join(__dirname, '..');
+	var SJ = process.env.SJASMPLUS || '/home/claude/tools/sjasmplus/sjasmplus';
+	var OUT = path.join(ROOT, 'build', 'cyb');
+	function hex(n, w) { return ('0000' + n.toString(16).toUpperCase()).slice(-(w || 4)); }
+	fs.mkdirSync(OUT, { recursive: true });
+	var SRC = fs.readFileSync(path.join(ROOT, 'src', 'n86.asm'), 'latin1').split('\n');
+	var head = [], body = [], inBlocks = false, ops = {};
+	SRC.forEach(function (line) {
+		if (/^;@block\s/.test(line)) { inBlocks = true; return; }
+		var o = /^;@op\s+([0-9A-F]{2})\s+(\w+)/.exec(line);
+		if (o) { ops[parseInt(o[1], 16)] = o[2]; return; }
+		(inBlocks ? body : head).push(line);
+	});
+	var src = head.concat(['            org     #0100', '            jp      c_start', '            org     CODEORG'], body, ['            align   256', 'c_dyn:']);
+	var f = path.join(OUT, 'N86.ASM'), bin = path.join(OUT, 'n86.bin'), sym = path.join(OUT, 'N86.sym');
+	src.push('            savebin "n86.bin", 0, 65536');
+	fs.writeFileSync(f, src.join('\n'));
+	try {
+		cp.execFileSync(SJ, ['--nologo', '--msg=war', '-DCYB', '--sym=' + sym, f], { cwd: OUT, stdio: ['ignore', 'pipe', 'pipe'] });
+	} catch (e) { throw new Error('sjasmplus (cyb):\n' + e.stdout + e.stderr); }
+	var S = {};
+	fs.readFileSync(sym, 'latin1').split('\n').forEach(function (l) { var m = /^(\S+): EQU 0x([0-9A-F]+)/.exec(l); if (m) S[m[1]] = parseInt(m[2], 16); });
+	var img = Buffer.from(fs.readFileSync(bin));
+	fs.unlinkSync(bin);
+	for (var op = 0; op < 256; op++) {
+		img.writeUInt16LE(S[ops[op] || 'h_bad'], S.HTAB + op * 2);
+		var d = X.T[op], k = d[0], c = 0;
+		if (k == 'x' || k == 'f' || !ops[op]) c = 0x60;
+		else if (k == 'p') c = 0x00;
+		else if (k == '1') c = d[1] | ((op == 0xC3 || op == 0xC2 || op == 0xCB || op == 0xCA || op == 0xCF || op == 0xF4) ? 0x50 : (op == 0xCD ? 0xA0 : 0));
+		else if (k == 'm') c = 4 | d[1] | (op == 0xF6 ? 0x70 : op == 0xF7 ? 0x80 : op == 0xFF ? 0x90 : 0);
+		else if (k == 'j8') c = op == 0xEB ? 0x20 : 0x10;
+		else if (k == 'j16') c = 0x30;
+		else if (k == 'c16') c = 0x40;
+		img[S.CLS + op] = c;
+	}
+	var r8 = [0, 2, 4, 6, 1, 3, 5, 7];
+	for (var mr = 0; mr < 256; mr++) {
+		img[S.RM16T + mr] = (mr & 7) * 2; img[S.REG16T + mr] = ((mr >> 3) & 7) * 2;
+		img[S.RM8T + mr] = r8[mr & 7]; img[S.REG8T + mr] = r8[(mr >> 3) & 7];
+	}
+	img.writeUInt16LE(0x1000, S.COMSEG);
+	var body2 = img.slice(0x100, S.c_dyn);
+	var hdr = Buffer.alloc(128, 0);
+	hdr[18] = 2; hdr.writeUInt16LE(0x0100, 21); hdr.writeUInt16LE(body2.length, 24); hdr.writeUInt16LE(0x0100, 26);
+	hdr.writeUIntLE(body2.length, 64, 3);
+	hdr.writeUInt16LE(Array.prototype.reduce.call(hdr.slice(0, 67), function (a, b) { return a + b; }, 0) & 0xFFFF, 67);
+	fs.writeFileSync(path.join(OUT, 'N86.CYB'), Buffer.concat([hdr, body2]));
+	fs.writeFileSync(path.join(OUT, 'N86.COM'), body2);
+	fs.writeFileSync(path.join(OUT, 'n86.json'), JSON.stringify({ syms: S, ops: ops }, null, 1));
+	console.log('CyborgOS: build/cyb/N86.CYB - ' + body2.length + ' bytes (the engine &' + hex(S.CODEORG) + '-&' + hex(S.c_dyn - 1) + ')');
 }

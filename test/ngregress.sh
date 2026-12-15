@@ -62,6 +62,42 @@ for n, (xy, c) in want.items():
 		print('  ' + n + ' at', xy, 'is', g, 'not', c); bad = 1
 sys.exit(bad)
 PY
+# Vdp.Sprites: the table with all 312 sprites the backdrop leaves (16 a row, 9 lines apart), then 40   <--- NEW
+for v in "" "--const=BACK"; do
+  n=spr${v:+b}
+  ( cd t/ng && node ../../ngbuild.js ../../neogeo/Sprites.bas ../../neogeo/Dat.cls --out=$n.neo --log --crom=A_C.BIN --srom=A_S.BIN $v >$n.build 2>&1 )
+  o=$(timeout 300 python3 ngrun.py t/ng/$n.neo --frames=300 --untilend --log --shot=t/ng/$n.png 2>&1)
+  python3 - "$n" "$o" <<'PY' && echo "ok   classes: Vdp.Sprites ($n: $([ $n = spr ] && echo 312 sprites shown || echo 312 then 40: only the 40 left))" || { echo "FAIL Vdp.Sprites ($n)"; echo "$o" | tail -2; tail -3 t/ng/$n.build; fail=1; }
+import sys
+from PIL import Image
+n, o = sys.argv[1], sys.argv[2]
+im = Image.open('t/ng/%s.png' % n).convert('RGB'); px = im.load(); w, h = im.size
+red = sum(1 for y in range(h) for x in range(w) if px[x, y][0] > 200 and px[x, y][1] < 60 and px[x, y][2] < 60)
+# 312: 19 rows of 16 and 8 more = 256 x 178 + 128 x 9 pixels; 40: 2 rows and 8 = 256 x 25 + 128 x 9
+want, count = (46720, 'count312') if n == 'spr' else (7552, 'count40')
+sys.exit(0 if red == want and count in o else 1)
+PY
+done
+# Vdp.BackLines / ngtiles.js --bands: a backdrop in three bands at lines 0, 96, 144; band 1 scrolled 8   <--- NEW
+mkdir -p t/ng/b && cp neogeo/Dat.cls t/ng/b/ \
+  && node ../tools/neogeo/ngtiles.js --out=t/ng/b/A --sprites=t/ng/Tiles.png --backdrop=t/ng/Back3.png --bands=96,144 >t/ng/b/tools.log 2>&1 \
+  && ! node ../tools/neogeo/ngtiles.js --out=t/ng/b/X --backdrop=t/ng/Back3.png --bands=1,2,3 >>t/ng/b/tools.log 2>&1
+( cd t/ng/b && node ../../../ngbuild.js ../../../neogeo/Bands.bas Dat.cls --out=bands.neo --log --crom=A_C.BIN --srom=../A_S.BIN >bands.build 2>&1 )
+o=$(timeout 300 python3 ngrun.py t/ng/b/bands.neo --frames=300 --untilend --log --shot=t/ng/b/bands.png 2>&1)
+python3 - "$o" <<'PY' && echo "ok   classes: Vdp.BackLines (three bands at 0, 96, 144, one scrolled; lines that do not fit refused), ngtiles.js --bands" || { echo "FAIL Vdp.BackLines"; echo "$o" | tail -4; tail -3 t/ng/b/bands.build; fail=1; }
+import sys
+from PIL import Image
+o = ' '.join(sys.argv[1].split())
+im = Image.open('t/ng/b/bands.png').convert('RGB')
+want = {'band 0': ((60, 74), (255, 0, 255)), 'band 0, line 90': ((60, 114), (255, 0, 255)), 'band 0\'s last line': ((60, 119), (255, 0, 255)),
+	'band 1\'s first line': ((60, 120), (0, 255, 255)), 'band 1': ((60, 144), (0, 255, 255)), 'band 1\'s last line': ((60, 167), (0, 255, 255)),
+	'band 2\'s first line': ((60, 168), (255, 133, 0)), 'band 2': ((60, 194), (255, 133, 0)), 'band 0\'s line': ((32, 74), (255, 255, 255)),
+	'band 1\'s line, scrolled 8': ((280, 144), (255, 255, 255)), 'band 1: no line at the left': ((32, 144), (0, 255, 255)), 'band 2\'s line': ((32, 194), (255, 255, 255))}
+bad = [n for n, (xy, c) in want.items() if im.getpixel(xy) != c]
+if 'bad lines refused 15 tiles refused lines ok end' not in o: bad.append('the transcript')
+if bad: print('  wrong: ' + ', '.join(bad))
+sys.exit(1 if bad else 0)
+PY
 # the sound: each source by itself is heard (a build of the test with only that one)
 for w in psg fm song sample; do
   sed -e "s/^Const ONLY = .*/Const ONLY = \"$w\"/" neogeo/Sound.bas > t/ng/snd_$w.bas

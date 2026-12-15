@@ -1,0 +1,1 @@
+text: '-H 1234 1111\r\r\n2345  0123\r\n-D 100 L 10\r\r\n11AE:0100  00 00 00 00 00 00 00 00-00 00 00 00 00 00 00 00   ................\r\n-R\r\r\nAX=0000  BX=0000  CX=0000  DX=0000  SP=6710  BP=0000  SI=0000  DI=0000  \r\nDS=11AE  ES=11AE  SS=11AE  CS=11AE  IP=0100   NV UP DI PL NZ NA PO NC \r\n11AE:0100 0000          ADD\t[BX+SI],AL              DS:0000=CD\r\n-Q\r\r\n'

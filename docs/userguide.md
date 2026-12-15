@@ -2391,6 +2391,20 @@ those is used.
 128` is a small buffer for a program that copies but has no files. With `Option Library ROM` it
 does nothing (the buffer is the ROM's own, in its RAM) and its range is free for the program.
 
+### Option Files
+
+`Option Files` *n*
+
+How many files the `FileSystem` class can have open at once (`Capability("MAXOPEN")`).
+
+- CP/M (and what is built on it): 1 - 16; without the option 2. Each file is 170 bytes of the
+  program's memory.
+- CPC firmware (`cpcfw`): `Option Files 2` lets a file be read and a file be written at once,
+  as the firmware does: `Open` gives handle 1 for the file read, 2 for the file written. It
+  takes 2K more for the written file's buffer. Without the option one file is open at a time.
+  Tape does one at a time whatever the option says.
+- The other platforms' `FileSystem` classes have their own counts and do not read the option.
+
 ### Option Memory (the memory map)
 
 `Option Memory` `Available` | `Reserved` | `Safe`  *start*`,` *size* [`,` *start*`,` *size*] ...
@@ -2952,7 +2966,21 @@ Overlay classes ([Option Class](#option-class)) follow the scheme: a RAM page ea
 
 `#Const` *name* `=` *value*
 
-A constant for `#If`.
+A constant for `#If`. A `Const` can take its value too:
+
+```
+#Const ROOMS = 300
+Const N = ROOMS
+Dim room(N) As Integer
+```
+
+Some library classes take their sizes from the program this way. Put the `#Const` at the top of
+the program's first file:
+
+| `#Const` | What it sizes | Without it |
+|---|---|---|
+| `TREE_NODES`, `TREE_DEPTH` | the `Tree` class's nodes and how many can wait in a walk | 255, 32 |
+| `NET_HIDDEN`, `NET_CLASSES`, `NET_LAYERS` | the `Net` class's hidden size, classes (255 at most each) and layers | 128, 128, 2 |
 
 ### #If ... #End If
 
@@ -3204,7 +3232,7 @@ hasn't got it. Yes / no capabilities are True (-1); some are numbers.
 | `VOLUMES` | `Volumes`, `SelectVolume`, `CurrentVolume` | True (`R`) | True | True | - |
 | `ROMDISC` | always 0 in `FileSystem`: the ROM disc is the `ROMDiscFS` class (below), where it is True | - | - | - | - |
 | `CPMVERSION` | BDOS's version: `&H22` CP/M 2.2, `&H31` CP/M 3 | - | - | yes | - |
-| `MAXOPEN` | how many files can be open | - | 1 (`ROMDiscFS` has one of its own beside it) | 2 | 0 |
+| `MAXOPEN` | how many files can be open | - | 1, or 2 with `Option Files 2`: one read and one written (`ROMDiscFS` has one of its own beside it) | 2, or `Option Files n`: 1 - 16 | 0 |
 | `RECORDSIZE` | the disc's record size | - | - | 128 | - |
 
 A name the platform doesn't know is 0, so a program can ask for anything.
@@ -3286,7 +3314,8 @@ r = FileSystem.Close(h)
   (`WriteByte`, `Write`, `WriteLine`) - the kind BASIC's `OPENOUT` / `PRINT #9` make, so
   BASIC's `OPENIN` / `LINE INPUT #9` read it back. `ForUpdate` and `Seek` are
   `NotSupported`, as are `Delete`, `Exists`, `Rename` and `Size`. A second `Open` while one is
-  open gives `NoHandle`; `Load` and `Save` give `Failed` while a file is open (they share the
+  open gives `NoHandle` (with [`Option Files 2`](#option-files) a file can be read and another
+  written at once: handles 1 and 2); `Load` and `Save` give `Failed` while a file is open (they share the
   2K buffer). `Close` a written file, or its last part isn't written. Devices `TAPE` and `DISC` (`|TAPE`,
   `|DISC`); volumes: any name the disc system has a command for (`|A`, `|B`, `|C` ...).
 
@@ -3977,6 +4006,7 @@ change.
 | `Option Memory` | [16](#option-memory) |
 | `Option Page` | [10](#option-page) |
 | `Option Buffer` | [16](#option-buffer) |
+| `Option Files` | [16](#option-files) |
 | `Option Reserve` | [16](#option-reserve) |
 | `Option HighCode`, `Option Place` | [16](#option-highcode-option-place) |
 | `Option Flavour` | [16](#option-flavour) |

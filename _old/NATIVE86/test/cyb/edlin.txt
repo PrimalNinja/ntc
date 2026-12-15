@@ -1,0 +1,1 @@
+text: 'New file\r\n*1I\r\n     1:*first line\r\n     2:*secx\x08 \x08ond\r\n     3:*^Z\r\n*L\r\n     1: first line\r\n     2: second\r\n*1I\r\n     1:*not kept^C\r\n\r\n*L\r\n     1:*first line\r\n     2: second\r\n*E\r\n'

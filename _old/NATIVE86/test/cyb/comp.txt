@@ -1,0 +1,1 @@
+text: '\r\nCompare error at offset 8\r\nFile 1 = 6F\r\nFile 2 = 30\r\n\r\nEof mark not found\x07\r\n\r\nCompare more files (Y/N)?N'

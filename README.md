@@ -701,7 +701,10 @@ VB5 / VB6 style. Differences from VB are listed after each part.
   array, and a descriptor holds the current bounds. 1 dimension. `Erase` of a fixed array
   clears it.
   A dynamic array of a Type works too (each field array gets the ReDim).
-- `#Const`, `#If ... Then / #ElseIf / #Else / #End If`.
+- `#Const`, `#If ... Then / #ElseIf / #Else / #End If`. A `Const` can take a `#Const`'s value
+  (`#Const ROOMS = 300` ... `Const N = ROOMS`): a name `Const`'s value does not find among
+  the constants is looked for among the `#Const`s (the program's and the compile's own). A
+  library class sizes its arrays that way from the program: `#Const TREE_NODES = 1000`.
 
 Long: a separate keyword set (`kw_l_*`), every argument an address, 4 bytes low byte first.
 An expression is Long when a Long variable, function, array or a literal over 65535 is in
@@ -858,12 +861,15 @@ drive calls (24, 25, 14). Neither can list volumes: `Volumes` is what the platfo
 plus every volume used successfully (SelectVolume, or a Load / Save with "C:NAME").
 `Capability("CPMVERSION")`: BDOS 12. CP/M: everything, through
 BDOS FCBs and random records (`ntc_plat_cpm.asm`, section `ntc_plat_fs`: two handles plus
-a slot for the whole-file calls, 170 bytes each). CPC firmware: Load / Save through the
+a slot for the whole-file calls, 170 bytes each; `Option Files n` in the program: n handles,
+1-16). CPC firmware: Load / Save through the
 cassette calls (CAS IN / OUT DIRECT: disc with AMSDOS, else tape), and one open file
 (handle 1: CAS IN CHAR / CAS TEST EOF for ForRead, CAS OUT CHAR for ForWrite - an ASCII file
 as BASIC's OPENOUT makes; section `ntc_plat_fsseq`, sharing the 2K buffer, so Load / Save
 give Failed while it is open; `fs_hmode` is in `ntc_plat_fs`). cpcmin: the same; its
-`ntc_plat_fsseq` is `@ramonly` (below). CPC hardware and test: none yet. The file routines run on the real stack with interrupts on (`fs_go`), like the
+`ntc_plat_fsseq` is `@ramonly` (below). `Option Files 2` on cpcfw: a file read (handle 1) and a file
+written (handle 2) at once, as the firmware allows; the written one has 2K more of its own
+(`fs_buf2`), and `fs_hmode` is then two bits. CPC hardware and test: none yet. The file routines run on the real stack with interrupts on (`fs_go`), like the
 other host calls; `ntc_capfind` (in `ntc_lib.asm`) searches a class's capability table and
 leaves Z set when found. Details in `userguide.md` section 17.
 
@@ -1313,6 +1319,10 @@ PUAE libretro core (`NTC_AMIGACORE`) with the Kickstart replacement the core car
 machine's memory, types keys, holds the joystick, changes discs, saves a picture and prints a
 `--log` build's transcript. `amigaregress.sh` runs 25 tests. `docs/amiga.md` has it all.
 
+`node amimusic.js --out=GAME_2.adf --set=GAME --disc=2 --song=0=title.wav [--song=1=tune.pcm,12000]
+[--rate=N] [--max=28000] [--vol=64]` makes a music disc for the `MusicDisc` class from WAV or raw
+8-bit samples: each disc at the highest rate that holds its songs whole (`docs/amiga.md` section 5a).
+
 ### epbuild.js, eprun.py, epregress.sh - the Enterprise 128 (ep128)
 
 `node epbuild.js Main.bas [More.cls ...] --out=GAME.COM [--img] [--log] [--ram=K]` compiles for
@@ -1378,10 +1388,12 @@ name the python that has unicorn). `docs/cmm2.md` has the rest.
 
 ### tools/adpcm/okiadpcm.js, tools/md/dpcm.js - music for the Pcm classes
 
-`node tools/adpcm/okiadpcm.js --target=towns|x68000 --out=MUSIC.DAT [--rate=12000] [--volume=1.0]
-SONG0.PCM ...` turns up to 5 songs (8-bit unsigned mono PCM) into the data `Pcm.Init` takes on the FM
-Towns and the X68000. `node tools/md/dpcm.js --out=MUSIC.DAT [--rate=12000] SONG0.PCM ...` does it for
-the Mega Drive (`tools/md/z80pcm.asm` is its Z80 player, already inside `lib/md/Pcm.cls`).
+`node tools/adpcm/okiadpcm.js --target=towns|x68000 --out=MUSIC.DAT [--rate=12000] [--pcmrate=2]
+[--volume=1.0] SONG0.PCM ...` turns songs (8-bit unsigned mono PCM; any number) into the data `Pcm.Init`
+takes on the FM Towns and the X68000. `--pcmrate=k` makes them for another rate than 7812.5 a second
+(0 3906, 1 5208, 3 10417, 4 15625, 5 20833; the X68000 has 0-4, the FM Towns 2-5) and the program
+calls `Pcm.Rate k`. `node tools/md/dpcm.js --out=MUSIC.DAT [--rate=12000] SONG0.PCM ...` does it for
+the Mega Drive (any number of songs) (`tools/md/z80pcm.asm` is its Z80 player, already inside `lib/md/Pcm.cls`).
 
 ### ngbuild.js, ncdbuild.js, ngrun.py, ngregress.sh - the Neo Geo (neogeo, neocd)
 
@@ -1394,7 +1406,8 @@ the library classes' tests (`test/neogeo/`). `docs/neogeo.md` has it all.
 
 ### tools/neogeo/ngtiles.js, ngpcm.js - tiles and sounds for the Neo Geo
 
-`node tools/neogeo/ngtiles.js --out=NAME --sprites=A.png --backdrop=P.png --fix=F.png` turns PNG
+`node tools/neogeo/ngtiles.js --out=NAME --sprites=A.png --backdrop=P.png --fix=F.png` (`--bands=t1,t2,t3`: the
+backdrop cut for other bands than the usual four, as `Vdp.BackLines` is given) turns PNG
 pictures into the C ROM's sprite tiles, the palettes `Vdp.Colors` / `Vdp.Back` take, and fix layer
 tiles in the S ROM beside NTC's font. `node tools/neogeo/ngpcm.js --out=NAME --samples=HIT.wav
 SONG0.wav ...` turns WAV files into the V ROM (samples as ADPCM-A, songs as ADPCM-B) and the sound

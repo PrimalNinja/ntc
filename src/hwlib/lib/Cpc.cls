@@ -18,15 +18,16 @@
 ' screen not shown (PenByte gives a pen's byte), Show swaps the screens at the frame.
 Option Explicit
 
-Public Const Slots = 8             ' sprites (each costs time: 8 fit in a frame)
+Public Const Slots = 16            ' sprites (software: each one drawn costs time)        <--- CHANGED (was 8)
 
-Private sx(7) As Integer, sy(7) As Integer, vx(7) As Integer, vy(7) As Integer
-Private pt(7) As Integer, af(7) As Integer, ac(7) As Integer, ad(7) As Integer, at(7) As Integer
-Private son(7) As Integer, pat(15) As Integer
+Private sx(15) As Integer, sy(15) As Integer, vx(15) As Integer, vy(15) As Integer   ' <--- CHANGED (were 7)
+Private pt(15) As Integer, af(15) As Integer, ac(15) As Integer, ad(15) As Integer, at(15) As Integer   ' <--- CHANGED
+Private son(15) As Integer, pat(15) As Integer                                        ' <--- CHANGED
+Private top As Integer             ' the highest sprite Put so far + 1: Frame goes no further    <--- NEW
 Private bx0 As Integer, by0 As Integer, bx1 As Integer, by1 As Integer
-Private dn(15) As Integer, dc(1) As Integer       ' what was drawn on each screen: its addresses
+Private dn(31) As Integer, dc(1) As Integer       ' what was drawn on each screen: its addresses          <--- CHANGED (was 15)
 Private vx0(1) As Integer, vy0(1) As Integer, vx1(1) As Integer, vy1(1) As Integer   ' vectors drawn on each screen
-Private bg(1279) As Byte                           ' and what was under it (80 bytes each)
+Private bg(2559) As Byte                           ' and what was under it (80 bytes each)                 <--- CHANGED (was 1279)
 
 ' Inks a: pens 0-15 from 16 bytes at address a (the gate array's hardware colour numbers); the
 ' border as pen 0
@@ -46,7 +47,7 @@ Public Sub Init()
   For i = 0 To Slots - 1
     son(i) = 0 : vx(i) = 0 : vy(i) = 0 : ac(i) = 0
   Next
-  dc(0) = 0 : dc(1) = 0
+  dc(0) = 0 : dc(1) = 0 : top = 0                                                         ' <--- CHANGED
   bx0 = 0 : by0 = 0 : bx1 = 150 : by1 = 184
   vx0(0) = 0 : vx1(0) = -1 : vx0(1) = 0 : vx1(1) = -1
   Graphics.DoubleBuffer 1
@@ -59,6 +60,7 @@ End Sub
 
 Public Sub Put(ByVal n As Integer, ByVal x As Integer, ByVal y As Integer, ByVal p As Integer)
   sx(n) = x : sy(n) = y : pt(n) = p : son(n) = 1 : ac(n) = 0
+  If n >= top Then top = n + 1                                                            ' <--- NEW
 End Sub
 
 Public Sub Hide(ByVal n As Integer)
@@ -93,11 +95,11 @@ Public Sub Frame()
   Graphics.Flip
   b = Graphics.Back()
   For k = dc(b) - 1 To 0 Step -1
-    Restore dn(b * 8 + k), VarPtr(bg) + (b * 8 + k) * 80
+    Restore dn(b * 16 + k), VarPtr(bg) + (b * 16 + k) * 80                                ' <--- CHANGED (was b * 8)
   Next
   If b Then base = &H4000 Else base = &HC000
   k = 0
-  For i = 0 To Slots - 1
+  For i = 0 To top - 1                                                                    ' <--- CHANGED (was Slots - 1)
     If son(i) Then
       sx(i) = sx(i) + vx(i)
       If sx(i) < bx0 Then sx(i) = bx0 : vx(i) = -vx(i)
@@ -114,8 +116,8 @@ Public Sub Frame()
         End If
       End If
       a = base + (sy(i) \ 8) * 80 + (sy(i) And 7) * 2048 + sx(i) \ 2
-      Draw a, pat(pt(i)) + (sx(i) And 1) * 160, VarPtr(bg) + (b * 8 + k) * 80
-      dn(b * 8 + k) = a
+      Draw a, pat(pt(i)) + (sx(i) And 1) * 160, VarPtr(bg) + (b * 16 + k) * 80              ' <--- CHANGED (was b * 8)
+      dn(b * 16 + k) = a                                                                  ' <--- CHANGED
       k = k + 1
     End If
   Next

@@ -30,16 +30,17 @@ Public Const VPort = &HFF60
 #Else
 Public Const VPort = &H60
 #End If
-Public Const Slots = 16            ' sprites this class keeps (the chip has 125)
+Public Const Slots = 125           ' sprites: all the chip has                        <--- CHANGED (was 16)
 
-Private sx(15) As Integer, sy(15) As Integer, vx(15) As Integer, vy(15) As Integer
-Private pt(15) As Integer, af(15) As Integer, ac(15) As Integer, ad(15) As Integer, at(15) As Integer
-Private son(15) As Integer, sc(15) As Integer
+Private sx(124) As Integer, sy(124) As Integer, vx(124) As Integer, vy(124) As Integer   ' <--- CHANGED (were 15)
+Private pt(124) As Integer, af(124) As Integer, ac(124) As Integer, ad(124) As Integer, at(124) As Integer   ' <--- CHANGED
+Private son(124) As Integer, sc(124) As Integer                                          ' <--- CHANGED
+Private top As Integer             ' the highest sprite Put so far + 1: Frame goes no further    <--- NEW
 Private bx0 As Integer, by0 As Integer, bx1 As Integer, by1 As Integer
 Private cx As Integer, cy As Integer, fontAt As Integer
 Private md As Integer, bk As Integer            ' B1: the screen drawn on (0 / 1; the other shown)
 Private ex0(1) As Integer, ey0(1) As Integer, ex1(1) As Integer, ey1(1) As Integer   ' drawn on each
-Private sat(63) As Byte            ' the sprite attributes for the next frame (4 bytes a sprite)
+Private sat(499) As Byte           ' the sprite attributes for the next frame (4 bytes a sprite)      <--- CHANGED (was 63)
 
 ' ---- the chip
 
@@ -157,6 +158,7 @@ Public Sub Init()
   For i = 0 To Slots - 1
     son(i) = 0 : vx(i) = 0 : vy(i) = 0 : ac(i) = 0 : sc(i) = 0
   Next
+  top = 0                                                                                 ' <--- NEW
   bx0 = 0 : by0 = 0 : bx1 = 239 : by1 = 195
   Mode 1
 End Sub
@@ -292,6 +294,7 @@ End Sub
 
 Public Sub Put(ByVal n As Integer, ByVal x As Integer, ByVal y As Integer, ByVal p As Integer)
   sx(n) = x : sy(n) = y : pt(n) = p : son(n) = 1 : ac(n) = 0
+  If n >= top Then top = n + 1                                                            ' <--- NEW
 End Sub
 
 ' Shades n, s: sprite n's colours are palette s * 16 .. s * 16 + 15 (s 0-3)
@@ -324,37 +327,252 @@ Public Function Y(ByVal n As Integer) As Integer
 End Function
 
 ' Frame: wait for the frame, the sprite attributes to the chip at once (made the frame before),
-' then each sprite moves and animates on, and the next attributes are made
+' then each sprite Put so far moves and animates on, and the next attributes are made. Machine
+' code (it was BASIC: too slow for 125 sprites)                                     <--- CHANGED
 Public Sub Frame()
-  Dim i As Integer, k As Integer
   WaitFrame
-  VCopy 3, &HFE00, VarPtr(sat), Slots * 4
-  For i = 0 To Slots - 1
-    k = i * 4
-    If son(i) Then
-      sx(i) = sx(i) + vx(i)
-      If sx(i) < bx0 Then sx(i) = bx0 : vx(i) = -vx(i)
-      If sx(i) > bx1 Then sx(i) = bx1 : vx(i) = -vx(i)
-      sy(i) = sy(i) + vy(i)
-      If sy(i) < by0 Then sy(i) = by0 : vy(i) = -vy(i)
-      If sy(i) > by1 Then sy(i) = by1 : vy(i) = -vy(i)
-      If ac(i) Then
-        at(i) = at(i) - 1
-        If at(i) <= 0 Then
-          at(i) = ad(i)
-          pt(i) = pt(i) + 1
-          If pt(i) >= af(i) + ac(i) Then pt(i) = af(i)
-        End If
-      End If
-      sat(k) = sy(i) - 1
-      sat(k + 1) = pt(i)
-      sat(k + 2) = sx(i)
-      sat(k + 3) = sc(i) * 64 + ((sx(i) \ 256) And 3)
-    Else
-      sat(k + 3) = &H10             ' (D: not shown)
-    End If
-  Next
+  If top Then VCopy 3, &HFE00, VarPtr(sat), top * 4 : Step_ : List
 End Sub
+
+' List: the sprite attributes for the next frame                                    <--- NEW
+Private Sub List()
+#asm
+            ld a, ({top})
+            ld (zl_n), a
+            ld ix, {sat}
+            ld de, 0            ; DE = the sprite * 2 (the arrays are words)
+zl_next:    ld hl, {son}
+            add hl, de
+            ld a, (hl)
+            inc hl
+            or (hl)
+            jr z, zl_off
+            ld hl, {sy}
+            add hl, de
+            ld a, (hl)
+            dec a               ; (the chip draws a sprite a line below its Y)
+            ld (ix+0), a
+            ld hl, {pt}
+            add hl, de
+            ld a, (hl)
+            ld (ix+1), a
+            ld hl, {sx}
+            add hl, de
+            ld a, (hl)
+            ld (ix+2), a
+            inc hl
+            ld a, (hl)
+            and 3
+            ld b, a             ; B = X's bits 8, 9
+            ld hl, {sc}
+            add hl, de
+            ld a, (hl)
+            rrca
+            rrca
+            and #C0             ; the palette offset (Shades)
+            or b
+            ld (ix+3), a
+            jr zl_done
+zl_off:     ld (ix+3), #10      ; (D: not shown)
+zl_done:    ld bc, 4
+            add ix, bc
+            inc de
+            inc de
+            ld hl, zl_n
+            dec (hl)
+            jr nz, zl_next
+            ret
+zl_n:       db 0
+#endasm
+End Sub
+
+' Step_: the sprites' own movement and animation                                    <--- NEW
+Private Sub Step_()
+#asm
+; ---- every sprite Put so far moves on (Move, bouncing in the Bounds) and animates (Anim)
+            ld de, 0            ; DE = the sprite * 2 (the arrays are words)
+            ld a, ({top})
+            ld (zm_n), a
+zm_next:    ld hl, {son}
+            add hl, de
+            ld a, (hl)
+            inc hl
+            or (hl)
+            jp z, zm_done       ; hidden: stays where it is
+            ; across
+            ld hl, {sx}
+            add hl, de
+            ld c, (hl)
+            inc hl
+            ld b, (hl)
+            ld hl, {vx}
+            add hl, de
+            ld a, (hl)
+            inc hl
+            ld h, (hl)
+            ld l, a
+            add hl, bc
+            ld b, h
+            ld c, l             ; BC = x + its speed
+            ld hl, ({bx0})
+            ld a, c
+            sub l
+            ld a, b
+            sbc a, h
+            jp po, zm_x1
+            xor #80
+zm_x1:      jp p, zm_x2         ; not left of the Bounds
+            ld b, h
+            ld c, l             ; at the edge, and back the other way
+            ld hl, {vx}
+            add hl, de
+            xor a
+            sub (hl)
+            ld (hl), a
+            inc hl
+            ld a, 0
+            sbc a, (hl)
+            ld (hl), a
+zm_x2:      ld hl, ({bx1})
+            ld a, l
+            sub c
+            ld a, h
+            sbc a, b
+            jp po, zm_x3
+            xor #80
+zm_x3:      jp p, zm_x4         ; not right of the Bounds
+            ld b, h
+            ld c, l
+            ld hl, {vx}
+            add hl, de
+            xor a
+            sub (hl)
+            ld (hl), a
+            inc hl
+            ld a, 0
+            sbc a, (hl)
+            ld (hl), a
+zm_x4:      ld hl, {sx}
+            add hl, de
+            ld (hl), c
+            inc hl
+            ld (hl), b
+            ; down
+            ld hl, {sy}
+            add hl, de
+            ld c, (hl)
+            inc hl
+            ld b, (hl)
+            ld hl, {vy}
+            add hl, de
+            ld a, (hl)
+            inc hl
+            ld h, (hl)
+            ld l, a
+            add hl, bc
+            ld b, h
+            ld c, l             ; BC = y + its speed
+            ld hl, ({by0})
+            ld a, c
+            sub l
+            ld a, b
+            sbc a, h
+            jp po, zm_y1
+            xor #80
+zm_y1:      jp p, zm_y2         ; not above the Bounds
+            ld b, h
+            ld c, l
+            ld hl, {vy}
+            add hl, de
+            xor a
+            sub (hl)
+            ld (hl), a
+            inc hl
+            ld a, 0
+            sbc a, (hl)
+            ld (hl), a
+zm_y2:      ld hl, ({by1})
+            ld a, l
+            sub c
+            ld a, h
+            sbc a, b
+            jp po, zm_y3
+            xor #80
+zm_y3:      jp p, zm_y4         ; not below the Bounds
+            ld b, h
+            ld c, l
+            ld hl, {vy}
+            add hl, de
+            xor a
+            sub (hl)
+            ld (hl), a
+            inc hl
+            ld a, 0
+            sbc a, (hl)
+            ld (hl), a
+zm_y4:      ld hl, {sy}
+            add hl, de
+            ld (hl), c
+            inc hl
+            ld (hl), b
+            ; Anim: every delay frames the next pattern of the run, round and round
+            ld hl, {ac}
+            add hl, de
+            ld a, (hl)
+            or a
+            jr z, zm_done       ; no run of patterns
+            ld hl, {at}
+            add hl, de
+            ld c, (hl)
+            inc hl
+            ld b, (hl)
+            dec bc
+            ld (hl), b
+            dec hl
+            ld (hl), c
+            ld a, b
+            or c
+            jr z, zm_step
+            bit 7, b
+            jr z, zm_done       ; not yet
+zm_step:    ld hl, {ad}
+            add hl, de
+            ld c, (hl)
+            inc hl
+            ld b, (hl)
+            ld hl, {at}
+            add hl, de
+            ld (hl), c
+            inc hl
+            ld (hl), b          ; the delay again
+            ld hl, {af}
+            add hl, de
+            ld b, (hl)          ; B = the first pattern
+            ld hl, {ac}
+            add hl, de
+            ld a, (hl)
+            add a, b
+            ld c, a             ; C = the one past the last
+            ld hl, {pt}
+            add hl, de
+            ld a, (hl)
+            inc a
+            cp c
+            jr c, zm_keep
+            ld a, b
+zm_keep:    ld (hl), a
+            inc hl
+            ld (hl), 0
+zm_done:    inc de
+            inc de
+            ld hl, zm_n
+            dec (hl)
+            jp nz, zm_next
+            ret
+zm_n:       db 0
+#endasm
+End Sub
+
 
 ' ---- B1: a bitmap for vectors
 
@@ -568,7 +786,7 @@ End Sub
 ' ---- hit boxes and collisions (JSprites' hb / collide), in software: HitBox n, x, y, w, h - the box
 ' collisions use for sprite n, offset from its top left (w 0: the whole 16 x 16 again); Hit(n, m):
 ' do the two shown sprites' boxes touch
-Private hx(15) As Byte, hy(15) As Byte, hw(15) As Byte, hh(15) As Byte
+Private hx(124) As Byte, hy(124) As Byte, hw(124) As Byte, hh(124) As Byte      ' <--- CHANGED (were 15)
 Public Sub HitBox(ByVal n As Integer, ByVal x As Integer, ByVal y As Integer, ByVal w As Integer, ByVal h As Integer)
   hx(n) = x : hy(n) = y : hw(n) = w : hh(n) = h
 End Sub

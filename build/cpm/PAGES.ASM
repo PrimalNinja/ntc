@@ -2562,7 +2562,8 @@ ntc_plat_exit:
 ; HL = the status (negative); fs_err unwinds to fs_go.
 ;
 ; Slots: 0 is for Load / Save / Delete / Exists / Rename / Size,
-; 1 and 2 are the handles Open gives. A slot is FS_SLOT bytes:
+; 1 and 2 are the handles Open gives (1 to n with Option Files n in the
+; program: each handle is one more slot). A slot is FS_SLOT bytes:
 ;   +0  FCB (36)    +36 mode (0 free, 1 read, 2 write, 3 update)
 ;   +37 position in the buffer (0-128)
 ;   +38 buffer state (0 not loaded, 1 loaded, 2 changed)
@@ -2577,7 +2578,11 @@ FS_BST		equ 38
 FS_RECL		equ 39
 FS_RECH		equ 40
 FS_BUF		equ 42
+			IFDEF NTC_FSHANDLES		; <--- NEW: the program's Option Files n (1-16)
+FS_MAXH		equ NTC_FSHANDLES
+			ELSE
 FS_MAXH		equ 2
+			ENDIF
 
 FS_NOTFOUND	equ -2
 FS_FULL		equ -3
@@ -3929,4 +3934,4 @@ ovl_ending_vsize	equ 0		; its page variables; its local memory is the rest, to #
 			DISPLAY "  page variables ", /D, ovl_ending_vsize, ", free ", /D, #8000 - (ovl_ending_end + ovl_ending_vsize)
 			OUTEND
 
-NTC_STAMP	equ #7F6D		; the build stamp: the first word of every page file
+NTC_STAMP	equ #62CE		; the build stamp: the first word of every page file

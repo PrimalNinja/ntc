@@ -467,8 +467,9 @@ builds 20261105-1 to 20261126-1 in build-info.txt; each names the build it comes
         the firmware's / BASIC's RAM (#A700-#BFFF) - there is nothing intact to return to then
       - Option Reserve: lay the program out around a range (skip it between sections) instead
         of only stopping the assembly
-      - `Option Files n` for MAXOPEN (now fixed at 2 on CP/M), VB style statements
-        (`Open ... As #n`, `Print #`, `Line Input #`, `Close #`) as a front on the class
+      - (done 2026-12-15, build 20261215-4: `Option Files n` for MAXOPEN - CP/M 1-16, cpcfw 2)
+        VB style statements (`Open ... As #n`, `Print #`, `Line Input #`, `Close #`) as a front on
+        the class
       - Spectrum +3 = +3DOS; later a simple NTC file system
 - [x] done (the zxn FileSystem class; before 2026-11-05, its date not recorded): zxn: files
       through NextZXOS / esxDOS

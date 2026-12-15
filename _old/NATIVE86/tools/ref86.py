@@ -3,7 +3,7 @@
 # at 0, the registers 0) with the same DOS calls (INT 20h; INT 21h 02 06 09 0B 30 4C). Counts the
 # instructions run; gives the registers, flags, the segment and the text.
 # (c) 2026 Cyborg Unicorn Pty Ltd
-#   python3 tools/ref86.py prog.com [--json=out.json]
+#   python3 tools/ref86.py prog.com [--json=out.json] [--sp=N]
 import sys, json
 from unicorn import *
 from unicorn.x86_const import *
@@ -11,6 +11,7 @@ from unicorn.x86_const import *
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 opt = dict((a[2:].split('=') + [''])[:2] for a in sys.argv[1:] if a.startswith('--'))
 com = open(args[0], 'rb').read()
+if 'records' in opt: com = com + b'\x1a' * (-len(com) % 128)     # <--- NEW (20261211: as CP/M keeps a file: whole records, &1A to the end)
 SEG = 0x1000; BASE = SEG * 16
 mu = Uc(UC_ARCH_X86, UC_MODE_16)
 mu.mem_map(0, 0x110000)
@@ -18,7 +19,7 @@ img = bytearray(65536); img[0] = 0xCD; img[1] = 0x20; img[0x81] = 13
 img[0x100:0x100 + len(com)] = com
 mu.mem_write(BASE, bytes(img))
 for r in (UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS): mu.reg_write(r, SEG)
-mu.reg_write(UC_X86_REG_SP, 0xFFFE); mu.reg_write(UC_X86_REG_IP, 0x100)
+mu.reg_write(UC_X86_REG_SP, int(opt.get('sp', '0xFFFE'), 0)); mu.reg_write(UC_X86_REG_IP, 0x100)   # <--- CHANGED (20261211: --sp=N, CyborgOS's N86 starts SP at the top of the memory it has)
 mu.reg_write(UC_X86_REG_EFLAGS, 0x0202)
 text = []; state = {'n': 0, 'exit': None}
 

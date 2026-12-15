@@ -50,4 +50,12 @@ if [ -z "$want" ] || [ "$want" == classes ]; then
     if echo "$o" | grep -q "low ok none ok high ok file ok pad? pad33 key? key120 end"; then echo "ok   classes"; else echo "FAIL classes"; echo "$o"; fail=1; fi
   else echo "FAIL classes (build)"; tail -5 t/towns/classes.build; fail=1; fi
 fi
+# the Vdp class: the backdrop's bands (the usual lines, then BackLines 96, 144, 192) read back off the   <--- NEW
+# screen, the sprite table's size (Sprites: 128, 1024, 5000 -> 1024, 0 -> 1, 300)
+if [ -z "$want" ] || [ "$want" == vdp ]; then
+  if node townsbuild.js towns/Vdp.bas --out=t/towns/vdp.bin --log >t/towns/vdp.build 2>&1; then
+    o=$(timeout 300 python3 townsrun.py t/towns/vdp.bin --secs=60 --log 2>&1 | tr '\n' ' ')
+    if echo "$o" | grep -q "usual 7C00 7FFF 7C00 7FFF bad lines refused lines ok lines 7C00 7C00 7FFF 7FFF 3E0 3E0 1F 7FFF sprites128102410241300 end"; then echo "ok   vdp: Bands, BackLines, Sprites"; else echo "FAIL vdp"; echo "$o"; fail=1; fi
+  else echo "FAIL vdp (build)"; tail -5 t/towns/vdp.build; fail=1; fi
+fi
 if [ $fail == 0 ]; then echo "ALL PASS (towns)"; fi

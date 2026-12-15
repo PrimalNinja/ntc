@@ -2,7 +2,7 @@
 // (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 //
 //   node tools/neogeo/ngtiles.js --out=NAME [--first=1] [--order=rows|columns]
-//        [--sprites=A.png,B.png,...] [--backdrop=P.png,Q.png,...] [--fix=F.png] [--fixfirst=256]
+//        [--sprites=A.png,B.png,...] [--backdrop=P.png,Q.png,...] [--bands=56,112,152] [--fix=F.png] [--fixfirst=256]
 //
 // Reads PNG files (8 bits a channel, or a palette; not interlaced) and writes:
 //   NAME_C.BIN     the C ROM: 16 x 16 tiles of 16 colours (128 bytes each, C1 and C2 interleaved
@@ -22,7 +22,10 @@
 //   alpha under 128; a picture with no alpha: the colour of its top left pixel.
 // --backdrop: a 256 x 192 picture as Vdp.Back wants it: four bands (lines 0-55, 56-111, 112-151,
 //   152-191: 4, 4, 3 and 3 tiles down), 16 columns each, band b's column k's row r at tile
-//   BOFF(b) + k * ROWS(b) + r (BOFF 0, 64, 128, 176): 224 tiles, each with a palette of its own
+//   BOFF(b) + k * ROWS(b) + r (BOFF 0, 64, 128, 176): 224 tiles, each with a palette of its own.
+//   --bands=t1,t2,t3: the bands' tops other than 56, 112, 152 (1 to 3 lines, going up; the same
+//   lines go to Vdp.BackLines before Vdp.Back). A band is ceil(its height / 16) tiles down and
+//   the four come to 14 at most.
 //   (its 15 most used colours; the rest go to the nearest of those).
 // --fix: cut into 8 x 8 tiles, row by row; one palette for the picture, as --sprites.
 'use strict';
@@ -180,7 +183,17 @@ function main() {
 		notes.push(path.basename(f) + ': sprites, tiles ' + first + '-' + (tiles.length - 1) + ' (' + tw + ' x ' + th + ', ' + (o.order === 'columns' ? 'down the columns' : 'row by row') + '), palette at ' + pals.length * 32 + ' of ' + path.basename(o.out) + '_PAL.BIN');
 		pals.push(palBytes(p.pal));
 	});
-	const BTOP = [0, 56, 112, 152], BH = [56, 56, 40, 40], ROWS = [4, 4, 3, 3];
+	// the bands: 0-55, 56-111, 112-151, 152-191 unless --bands=t1,t2,t3 gives the tops of bands 1-3   <--- CHANGED
+	// (1 to 3 numbers going up, 1-191; fewer numbers = fewer bands). A band is ceil(height / 16) tiles
+	// down; all four may not come to more than 14 (224 tiles, 224 palettes: Vdp.BackLines checks the same)
+	const BTOP = [0, 56, 112, 152];
+	if (o.bands !== undefined) {
+		const bt = String(o.bands).split(',').map(s => parseInt(s, 10));
+		if (bt.length < 1 || bt.length > 3 || bt.some((v, i) => !(v > (i ? bt[i - 1] : 0) && v < 192))) die('--bands: 1 to 3 lines going up, each 1-191 (the tops of bands 1-3)');
+		for (let i = 0; i < 3; i++) BTOP[i + 1] = i < bt.length ? bt[i] : 192;
+	}
+	const BH = BTOP.map((v, i) => (i < 3 ? BTOP[i + 1] : 192) - v), ROWS = BH.map(h => (h + 15) >> 4);
+	if (ROWS.reduce((a, b) => a + b, 0) > 14) die('--bands: the bands come to ' + ROWS.reduce((a, b) => a + b, 0) + ' tiles down; 14 is the most (224 tiles)');
 	list(o.backdrop).forEach(f => {
 		const img = png(f), w = words(img);
 		if (img.w !== 256 || img.h !== 192) die(f + ': a backdrop is 256 x 192 (this is ' + img.w + ' x ' + img.h + ')');
@@ -198,6 +211,11 @@ function main() {
 					pals.push(palBytes(p.pal));
 					n++;
 				}
+		for (; n < 224; n++) {		// (fewer than 14 tiles down: clear tiles and palettes up to the 224 Vdp.Back takes)   <--- NEW
+			const p = palette(new Array(256).fill(-1), n === 223 ? 14 : 15, null);
+			tiles.push(ctile(() => 0));
+			pals.push(palBytes(p.pal));
+		}
 		notes.push(path.basename(f) + ': backdrop, tiles ' + first + '-' + (tiles.length - 1) + ' (Vdp.Back ' + first + ', the palettes\' address), its 224 palettes at ' + pfirst * 32 + ' of ' + path.basename(o.out) + '_PAL.BIN');
 	});
 	if (tiles.length > at || o.sprites || o.backdrop) {

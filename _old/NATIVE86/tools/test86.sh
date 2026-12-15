@@ -11,7 +11,7 @@ for t in $T; do
 	# (smc...: the SMC build, build/NAME_smc)
 	S=""; B=$t; case $t in smc*) S="--smc"; B=${t}_smc;; esac
 	node tools/mk86.js build/t/$t.com --name=$t $S > build/t/$t.mk.txt || { cat build/t/$t.mk.txt; exit 1; }
-	python3 tools/ref86.py build/t/$t.com --json=build/t/$t.ref.json > /dev/null
+	${PYREF:-python3} tools/ref86.py build/t/$t.com --json=build/t/$t.ref.json > /dev/null
 	for p in cpc next; do
 		timeout 900 python3 tools/run86.py build/$B --plat=$p --json=build/t/$t.$p.json > /dev/null
 		python3 tools/cmp86.py build/t/$t.ref.json build/t/$t.$p.json

@@ -3,6 +3,9 @@
 '
 '   If Stream.Open("HCASE1.MUS") = 0 Then ...    ' the file: 8-bit unsigned samples, 12324 a second
 '   Stream.Fill                                 ' once a frame (and around long jobs)
+'   Stream.Rate 22050                           ' before Open: the file's samples a second, when it is
+'                                               ' not 12324 (3432-32767; the DMA plays 875000 / n: the
+'                                               ' nearest n is taken)                      <--- NEW
 '   Stream.Close
 '
 ' The DMA plays a ring of 2048 bytes (#F400, bank 5) to the DACs (port #DF) round and round, paced
@@ -25,6 +28,19 @@ Option Explicit
 
 Public Const OK = 0
 Public Const NotFound = 1          ' the file couldn't be opened (or no esxDOS)
+
+Private pre As Integer             ' Rate's prescaler (0: not said - 71)                 <--- NEW
+
+' Rate hz: the file's samples a second (3432-32767): the DMA's prescaler is the nearest whole
+' 875000 / hz, so the music plays at 875000 / that (22050 asks for 40: 21875). Before Open. The
+' ring holds 2048 samples: 166 ms at 12324, 93 ms at 22050 - Fill that often at least.  <--- NEW
+Public Sub Rate(ByVal hz As Integer)
+    Dim lngP As Long
+    If hz < 3432 Then hz = 3432
+    lngP = (875000 + hz \ 2) \ hz
+    If lngP > 255 Then lngP = 255
+    pre = CInt(lngP)
+End Sub
 
 ' Open name: the music file opened and playing (0), or NotFound (the DMA stays silent)
 Public Function Open(ByVal name As String) As Integer
@@ -96,6 +112,11 @@ st_op2:
             ldir
             ld hl, 0
             ld (st_wp), hl
+            ld a, ({pre})           ; Rate's prescaler, when it was said             <--- NEW
+            or a
+            jr z, st_pre0
+            ld (st_pre), a
+st_pre0:
             ld hl, st_dma
             ld bc, (st_dmaend - st_dma) * 256 + #6B
             otir
@@ -112,7 +133,8 @@ st_dma:
             db #7D                  ; WR0: A to B, port A's address and the length follow
             dw #F400, 2048
             db #54, #02              ; WR1: port A memory, incrementing; its timing
-            db #68, #22, 71         ; WR2: port B an I/O port, fixed; its timing, the prescaler
+            db #68, #22             ; WR2: port B an I/O port, fixed; its timing, the prescaler
+@st_pre:    db 71                   ; (875000 / 71 = 12324 a second; Rate changes it)     <--- CHANGED
             db #CD                  ; WR4: burst mode, port B's address follows
             dw #00DF
             db #A2, #CF, #87         ; WR5: auto restart; load; enable

@@ -7,7 +7,7 @@
 '                    8 font (Font, Text, TFill)
 '   the sprites      128 of 16 x 16, 4 bits, palette blocks 0-15, patterns 0-255 in the PCG
 '   graphics page 0  a 256 colour bitmap 512 x 512 (GLoad, GFill), its own 256 colour palette
-'                    (GColors), scrolled across (Scroll), with up to 4 raster splits: from each
+'                    (GColors), scrolled across (Scroll), with up to 32 raster splits: from each
 '                    split's line down, a scroll of its own (Split; Upload sets them every frame)
 ' The X68000 keeps its video for supervisor mode and NTC runs in user mode (its thread is A7), so
 ' the work is done in routines called through trap #1 (the platform's supervisor call: the
@@ -21,7 +21,7 @@
 Option Explicit
 
 Private spr(511) As Integer            ' the sprite table (128 x 4 words)
-Private rl(3) As Integer, rx(3) As Integer, rn As Integer, ri As Integer
+Private rl(31) As Integer, rx(31) As Integer, rn As Integer, ri As Integer   ' <--- CHANGED (were 3: 4 splits)
 Private fontp As Long
 
 ' ---------------------------------------------------------------- set up
@@ -301,7 +301,7 @@ vy_end:
 #endasm
 End Sub
 
-' Split k, line, x: from raster line `line` down, graphics page 0 scrolled to x (k 0-3, in the order
+' Split k, line, x: from raster line `line` down, graphics page 0 scrolled to x (k 0-31, in the order
 ' they come down the screen; Splits n: how many there are); Scroll x: the top's (above the first)
 Public Sub Split(ByVal k As Integer, ByVal intLine As Integer, ByVal x As Integer)
     rl(k) = intLine

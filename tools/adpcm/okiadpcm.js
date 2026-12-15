@@ -1,30 +1,41 @@
 // okiadpcm.js - songs for NTC's Pcm class on the FM Towns and the X68000: 8-bit unsigned mono PCM
-// files turned into 4-bit OKI ADPCM (the low nibble first) at 7812.5 samples a second. The FM
+// files turned into 4-bit OKI ADPCM (the low nibble first) at 7812.5 samples a second (or the
+// rate --pcmrate names). The FM
 // Towns' Pcm class decodes it a frame at a time for the RF5C68; on the X68000 it is the MSM6258's
 // own format, sent by the ROM's DMA call. (First written for TIANLONG.)
 // (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 //
-//   node okiadpcm.js --target=towns|x68000 --out=MUSIC.DAT [--rate=12000] [--volume=1.0] SONG0.PCM [SONG1.PCM ...]
+//   node okiadpcm.js --target=towns|x68000 --out=MUSIC.DAT [--rate=12000] [--pcmrate=2] [--volume=1.0] SONG0.PCM [SONG1.PCM ...]
 //
-//   Up to 5 songs (Pcm.Play 0-4); - for a song that is not there. --rate: the files' samples a
+//   Any number of songs (Pcm.Play 0 on); - for a song that is not there.                  <--- CHANGED (was 5)
+//   --pcmrate=k: the rate the songs are made for, and the program then calls Pcm.Rate k before it   <--- NEW
+//   plays: 0 3906, 1 5208, 2 7812.5 (the usual one), 3 10417, 4 15625, 5 20833 samples a second
+//   (the X68000 has 0-4, the FM Towns 2-5). A song takes rate / 2 bytes a second. --rate: the files' samples a
 //   second. --volume: 1.0 full (TIANLONG's X68000 build used 0.625, to hear the sound effects).
-//   MUSIC.DAT: 5 x (the song's place from the start, its bytes: 32 bits each, the target's byte
+//   MUSIC.DAT: for each song, 5 at least (the song's place from the start, its bytes: 32 bits each, the target's byte
 //   order; 0 0 for none), then the songs. About 3.9K a second: a 1232K floppy holds 5 minutes
 //   less the program.
 'use strict';
 const fs = require('fs');
-const opt = { target: '', out: '', rate: '12000', volume: '1' };
+const opt = { target: '', out: '', rate: '12000', volume: '1', pcmrate: '2' };
 const files = [];
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z]+)=(.*)$/.exec(a);
   if (m) opt[m[1]] = m[2]; else files.push(a);
 }
-if ((opt.target !== 'towns' && opt.target !== 'x68000') || !opt.out || files.length < 1 || files.length > 5) {
-  console.error('usage: node okiadpcm.js --target=towns|x68000 --out=MUSIC.DAT [--rate=12000] [--volume=1.0] SONG0.PCM [SONG1.PCM ...]');
+if ((opt.target !== 'towns' && opt.target !== 'x68000') || !opt.out || files.length < 1) {
+  console.error('usage: node okiadpcm.js --target=towns|x68000 --out=MUSIC.DAT [--rate=12000] [--pcmrate=2] [--volume=1.0] SONG0.PCM [SONG1.PCM ...]');
   process.exit(1);
 }
 const RATE_IN = Number(opt.rate);
-const RATE_OUT = 8000000 / 1024;            // 7.8 kHz
+// Pcm.Rate's k: the MSM6258's five rates (15625 x 1/4, 1/3, 1/2, 2/3, 1) and the RF5C68's own 20833   <--- CHANGED (was 7.8 kHz only)
+const RATES = [15625 / 4, 15625 / 3, 15625 / 2, 15625 * 2 / 3, 15625, 8000000 / 384];
+const PCMRATE = Number(opt.pcmrate);
+if (!(PCMRATE >= (opt.target === 'towns' ? 2 : 0) && PCMRATE <= (opt.target === 'towns' ? 5 : 4)) || PCMRATE !== Math.floor(PCMRATE)) {
+  console.error('--pcmrate: ' + (opt.target === 'towns' ? '2-5 on the FM Towns' : '0-4 on the X68000'));
+  process.exit(1);
+}
+const RATE_OUT = RATES[PCMRATE];
 const VOLUME = Number(opt.volume);
 const STEPS = [16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130,
   143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060,
@@ -73,7 +84,7 @@ function encode(s) {
   return out;
 }
 
-const head = Buffer.alloc(5 * 8, 0);
+const head = Buffer.alloc(Math.max(5, files.length) * 8, 0);      // <--- CHANGED (was 5 songs)
 const parts = [];
 let off = head.length;
 files.forEach(function(f, n) {
@@ -87,4 +98,4 @@ files.forEach(function(f, n) {
   console.log('song ' + n + ' (' + f + '): ' + (src.length / RATE_IN).toFixed(1) + ' s, ' + d.length + ' bytes');
 });
 fs.writeFileSync(opt.out, Buffer.concat([head].concat(parts)));
-console.log(opt.out + ': ' + off + ' bytes');
+console.log(opt.out + ': ' + off + ' bytes, ' + RATE_OUT.toFixed(1) + ' samples a second' + (PCMRATE !== 2 ? ' (the program: Pcm.Rate ' + PCMRATE + ')' : ''));

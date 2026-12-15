@@ -1,4 +1,4 @@
-# tools/cmp86.py ref.json run.json - a NATIVE86 run against the reference: the text, the
+# tools/cmp86.py ref.json run.json [from] - a NATIVE86 run against the reference: the text, the
 # registers, the flags (CF PF ZF SF OF DF; AF left out), the 64K segment; the speed
 # (c) 2026 Cyborg Unicorn Pty Ltd
 import sys, json
@@ -10,7 +10,8 @@ for k, v in r['regs'].items():
     if n['regs'][k] != v: bad.append('%s %04X / %04X' % (k, v, n['regs'][k]))
 M = 0x0CC5
 if (r['flags'] & M) != (n['flags'] & M): bad.append('flags %04X / %04X' % (r['flags'] & M, n['flags'] & M))
-diff = [i for i in range(65536) if rs[i] != ns[i]]
+FROM = int(sys.argv[3], 0) if len(sys.argv) > 3 else 0     # <--- NEW (20261211: the segment from this offset - CyborgOS's N86 has its own PSP)
+diff = [i for i in range(FROM, 65536) if rs[i] != ns[i]]
 if diff: bad.append('segment: %d bytes differ, first at %04X (%02X / %02X)' % (len(diff), diff[0], rs[diff[0]], ns[diff[0]]))
 if n.get('result', {}).get('trap'): bad.append('trap %r' % n['result']['trap'])
 name = sys.argv[2].split('/')[-1].replace('.json', '')

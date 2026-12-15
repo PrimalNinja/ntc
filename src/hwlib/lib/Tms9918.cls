@@ -30,18 +30,19 @@ Public Const VCtrl = &HBF
 Public Const VData = &H98
 Public Const VCtrl = &H99
 #End If
-Public Const Slots = 16            ' sprites this class keeps (the chip has 32)
+Public Const Slots = 32           ' sprites: all the chip has                        <--- CHANGED (was 16)
 
-Private sx(15) As Integer, sy(15) As Integer, vx(15) As Integer, vy(15) As Integer
-Private pt(15) As Integer, af(15) As Integer, ac(15) As Integer, ad(15) As Integer, at(15) As Integer
-Private son(15) As Integer, col(15) As Integer
+Private sx(31) As Integer, sy(31) As Integer, vx(31) As Integer, vy(31) As Integer   ' <--- CHANGED (were 15)
+Private pt(31) As Integer, af(31) As Integer, ac(31) As Integer, ad(31) As Integer, at(31) As Integer   ' <--- CHANGED
+Private son(31) As Integer, col(31) As Integer                                           ' <--- CHANGED
+Private top As Integer             ' the highest sprite Put so far + 1: Frame goes no further    <--- NEW
 Private bx0 As Integer, by0 As Integer, bx1 As Integer, by1 As Integer
 Private md As Integer, cols As Integer, cx As Integer, cy As Integer, rot As Integer
 Private fontAt As Integer
 Private hs As Integer, pr0 As Integer, pr1 As Integer   ' Graphic 2: the set not shown; the rows drawn
 Private buf(1919) As Byte          ' Graphic 2: the picture, character by character (15 x 16)
 Private nm(31) As Byte             ' (a name table row)
-Private sat(64) As Byte           ' the sprite list for the next frame (4 bytes a sprite, then #D0)
+Private sat(128) As Byte          ' the sprite list for the next frame (4 bytes a sprite, then #D0)   <--- CHANGED (was 64)
 
 ' ---- the chip
 
@@ -134,6 +135,7 @@ Public Sub Init()
   For i = 0 To Slots - 1
     son(i) = 0 : vx(i) = 0 : vy(i) = 0 : ac(i) = 0 : col(i) = 15
   Next
+  top = 0 : rot = 0 : sat(0) = &HD0                                                       ' <--- NEW
   bx0 = 0 : by0 = 0 : bx1 = 239 : by1 = 175
   Mode 1
 End Sub
@@ -200,6 +202,7 @@ End Sub
 
 Public Sub Put(ByVal n As Integer, ByVal x As Integer, ByVal y As Integer, ByVal p As Integer)
   sx(n) = x : sy(n) = y : pt(n) = p : son(n) = 1 : ac(n) = 0
+  If n >= top Then top = n + 1                                                            ' <--- NEW
 End Sub
 
 ' Colour n, c: sprite n's colour (the chip's 15: 6 dark red, 8 red, 9 light red, 10 dark yellow,
@@ -233,44 +236,270 @@ Public Function Y(ByVal n As Integer) As Integer
 End Function
 
 ' Frame: wait for the frame, the sprite list to the chip at once (made the frame before), then
-' each sprite moves and animates on, and the next list is made - its order turned round one each
-' frame, so more than 4 on a line flicker in turn
+' each sprite Put so far moves and animates on, and the next list is made - its order turned
+' round one each frame, so more than 4 on a line flicker in turn. Machine code (it was BASIC:
+' too slow for 32 sprites)                                                          <--- CHANGED
 Public Sub Frame()
-  Dim i As Integer, j As Integer, k As Integer
   WaitFrame
-  VCopy &H1B00, VarPtr(sat), Slots * 4 + 1
-  For i = 0 To Slots - 1
-    If son(i) Then
-      sx(i) = sx(i) + vx(i)
-      If sx(i) < bx0 Then sx(i) = bx0 : vx(i) = -vx(i)
-      If sx(i) > bx1 Then sx(i) = bx1 : vx(i) = -vx(i)
-      sy(i) = sy(i) + vy(i)
-      If sy(i) < by0 Then sy(i) = by0 : vy(i) = -vy(i)
-      If sy(i) > by1 Then sy(i) = by1 : vy(i) = -vy(i)
-      If ac(i) Then
-        at(i) = at(i) - 1
-        If at(i) <= 0 Then
-          at(i) = ad(i)
-          pt(i) = pt(i) + 1
-          If pt(i) >= af(i) + ac(i) Then pt(i) = af(i)
-        End If
-      End If
-    End If
-  Next
-  k = 0
-  For j = 0 To Slots - 1
-    i = (j + rot) Mod Slots
-    If son(i) Then
-      sat(k) = sy(i) - 1            ' (the chip draws a sprite a line below its Y)
-      sat(k + 1) = sx(i)
-      sat(k + 2) = pt(i) * 4        ' (16 x 16: four 8 x 8 patterns)
-      sat(k + 3) = col(i)
-      k = k + 4
-    End If
-  Next
-  sat(k) = &HD0                     ' the end of the list
-  rot = (rot + 1) Mod Slots
+  VCopy &H1B00, VarPtr(sat), top * 4 + 1
+  If top Then Step_ : List
 End Sub
+
+' List: the sprite list for the next frame, from sprite rot round                   <--- NEW
+Private Sub List()
+#asm
+            ld a, ({top})
+            ld (zl_n), a
+            ld c, a             ; C = top
+            ld a, ({rot})
+            cp c
+            jr c, zl_r
+            xor a
+zl_r:       ld (zl_i), a        ; the sprite the list starts with
+            ld ix, {sat}
+zl_next:    ld a, (zl_i)
+            add a, a
+            ld e, a
+            ld d, 0             ; DE = the sprite * 2 (the arrays are words)
+            ld hl, {son}
+            add hl, de
+            ld a, (hl)
+            inc hl
+            or (hl)
+            jr z, zl_skip
+            ld hl, {sy}
+            add hl, de
+            ld a, (hl)
+            dec a               ; (the chip draws a sprite a line below its Y)
+            ld (ix+0), a
+            ld hl, {sx}
+            add hl, de
+            ld a, (hl)
+            ld (ix+1), a
+            ld hl, {pt}
+            add hl, de
+            ld a, (hl)
+            add a, a
+            add a, a            ; (16 x 16: four 8 x 8 patterns)
+            ld (ix+2), a
+            ld hl, {col}
+            add hl, de
+            ld a, (hl)
+            ld (ix+3), a
+            ld de, 4
+            add ix, de
+zl_skip:    ld hl, zl_i
+            ld a, (hl)
+            inc a
+            cp c
+            jr c, zl_w
+            xor a
+zl_w:       ld (hl), a
+            ld hl, zl_n
+            dec (hl)
+            jr nz, zl_next
+            ld (ix+0), #D0      ; the end of the list
+            ld a, ({rot})
+            inc a
+            cp c
+            jr c, zl_s
+            xor a
+zl_s:       ld ({rot}), a
+            xor a
+            ld ({rot} + 1), a
+            ret
+zl_n:       db 0
+zl_i:       db 0
+#endasm
+End Sub
+
+' Step_: the sprites' own movement and animation                                    <--- NEW
+Private Sub Step_()
+#asm
+; ---- every sprite Put so far moves on (Move, bouncing in the Bounds) and animates (Anim)
+            ld de, 0            ; DE = the sprite * 2 (the arrays are words)
+            ld a, ({top})
+            ld (zm_n), a
+zm_next:    ld hl, {son}
+            add hl, de
+            ld a, (hl)
+            inc hl
+            or (hl)
+            jp z, zm_done       ; hidden: stays where it is
+            ; across
+            ld hl, {sx}
+            add hl, de
+            ld c, (hl)
+            inc hl
+            ld b, (hl)
+            ld hl, {vx}
+            add hl, de
+            ld a, (hl)
+            inc hl
+            ld h, (hl)
+            ld l, a
+            add hl, bc
+            ld b, h
+            ld c, l             ; BC = x + its speed
+            ld hl, ({bx0})
+            ld a, c
+            sub l
+            ld a, b
+            sbc a, h
+            jp po, zm_x1
+            xor #80
+zm_x1:      jp p, zm_x2         ; not left of the Bounds
+            ld b, h
+            ld c, l             ; at the edge, and back the other way
+            ld hl, {vx}
+            add hl, de
+            xor a
+            sub (hl)
+            ld (hl), a
+            inc hl
+            ld a, 0
+            sbc a, (hl)
+            ld (hl), a
+zm_x2:      ld hl, ({bx1})
+            ld a, l
+            sub c
+            ld a, h
+            sbc a, b
+            jp po, zm_x3
+            xor #80
+zm_x3:      jp p, zm_x4         ; not right of the Bounds
+            ld b, h
+            ld c, l
+            ld hl, {vx}
+            add hl, de
+            xor a
+            sub (hl)
+            ld (hl), a
+            inc hl
+            ld a, 0
+            sbc a, (hl)
+            ld (hl), a
+zm_x4:      ld hl, {sx}
+            add hl, de
+            ld (hl), c
+            inc hl
+            ld (hl), b
+            ; down
+            ld hl, {sy}
+            add hl, de
+            ld c, (hl)
+            inc hl
+            ld b, (hl)
+            ld hl, {vy}
+            add hl, de
+            ld a, (hl)
+            inc hl
+            ld h, (hl)
+            ld l, a
+            add hl, bc
+            ld b, h
+            ld c, l             ; BC = y + its speed
+            ld hl, ({by0})
+            ld a, c
+            sub l
+            ld a, b
+            sbc a, h
+            jp po, zm_y1
+            xor #80
+zm_y1:      jp p, zm_y2         ; not above the Bounds
+            ld b, h
+            ld c, l
+            ld hl, {vy}
+            add hl, de
+            xor a
+            sub (hl)
+            ld (hl), a
+            inc hl
+            ld a, 0
+            sbc a, (hl)
+            ld (hl), a
+zm_y2:      ld hl, ({by1})
+            ld a, l
+            sub c
+            ld a, h
+            sbc a, b
+            jp po, zm_y3
+            xor #80
+zm_y3:      jp p, zm_y4         ; not below the Bounds
+            ld b, h
+            ld c, l
+            ld hl, {vy}
+            add hl, de
+            xor a
+            sub (hl)
+            ld (hl), a
+            inc hl
+            ld a, 0
+            sbc a, (hl)
+            ld (hl), a
+zm_y4:      ld hl, {sy}
+            add hl, de
+            ld (hl), c
+            inc hl
+            ld (hl), b
+            ; Anim: every delay frames the next pattern of the run, round and round
+            ld hl, {ac}
+            add hl, de
+            ld a, (hl)
+            or a
+            jr z, zm_done       ; no run of patterns
+            ld hl, {at}
+            add hl, de
+            ld c, (hl)
+            inc hl
+            ld b, (hl)
+            dec bc
+            ld (hl), b
+            dec hl
+            ld (hl), c
+            ld a, b
+            or c
+            jr z, zm_step
+            bit 7, b
+            jr z, zm_done       ; not yet
+zm_step:    ld hl, {ad}
+            add hl, de
+            ld c, (hl)
+            inc hl
+            ld b, (hl)
+            ld hl, {at}
+            add hl, de
+            ld (hl), c
+            inc hl
+            ld (hl), b          ; the delay again
+            ld hl, {af}
+            add hl, de
+            ld b, (hl)          ; B = the first pattern
+            ld hl, {ac}
+            add hl, de
+            ld a, (hl)
+            add a, b
+            ld c, a             ; C = the one past the last
+            ld hl, {pt}
+            add hl, de
+            ld a, (hl)
+            inc a
+            cp c
+            jr c, zm_keep
+            ld a, b
+zm_keep:    ld (hl), a
+            inc hl
+            ld (hl), 0
+zm_done:    inc de
+            inc de
+            ld hl, zm_n
+            dec (hl)
+            jp nz, zm_next
+            ret
+zm_n:       db 0
+#endasm
+End Sub
+
 
 ' ---- Graphic 2: a bitmap for vectors
 
@@ -544,7 +773,7 @@ End Sub
 ' ---- hit boxes and collisions (JSprites' hb / collide), in software: HitBox n, x, y, w, h - the box
 ' collisions use for sprite n, offset from its top left (w 0: the whole 16 x 16 again); Hit(n, m):
 ' do the two shown sprites' boxes touch
-Private hx(15) As Byte, hy(15) As Byte, hw(15) As Byte, hh(15) As Byte
+Private hx(31) As Byte, hy(31) As Byte, hw(31) As Byte, hh(31) As Byte      ' <--- CHANGED (were 15)
 Public Sub HitBox(ByVal n As Integer, ByVal x As Integer, ByVal y As Integer, ByVal w As Integer, ByVal h As Integer)
   hx(n) = x : hy(n) = y : hw(n) = w : hh(n) = h
 End Sub

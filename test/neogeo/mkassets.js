@@ -2,6 +2,7 @@
 // into the folder named (test/t/ng). (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 //   Tiles.png  48 x 16: three 16 x 16 tiles - all red, all green, a blue one with a clear middle
 //   Back.png   256 x 192: the backdrop's four bands, one colour each, a white line down x 0
+//   Back3.png  256 x 192: three bands at lines 0, 96, 144 (for Vdp.BackLines)
 //   Fix.png    16 x 8: two fix tiles, yellow and cyan
 //   Song.wav   a second of a 440 Hz tone; Hit.wav a tenth of a second of noise
 'use strict';
@@ -47,6 +48,8 @@ png('Tiles.png', 48, 16, (x, y) => {
 });
 const BAND = [[255, 0, 255], [0, 255, 255], [255, 128, 0], [128, 128, 128]];
 png('Back.png', 256, 192, (x, y) => (x === 0 ? [255, 255, 255, 255] : BAND[y < 56 ? 0 : (y < 112 ? 1 : (y < 152 ? 2 : 3))].concat(255)));
+// Back3.png: three bands at lines 0, 96 and 144 (ngtiles.js --bands=96,144; Vdp.BackLines 96, 144, 192)   <--- NEW
+png('Back3.png', 256, 192, (x, y) => (x === 0 ? [255, 255, 255, 255] : BAND[y < 96 ? 0 : (y < 144 ? 1 : 2)].concat(255)));
 png('Fix.png', 16, 8, (x, y) => (x < 8 ? [255, 255, 0, 255] : [0, 255, 255, 255]));
 const song = [], hit = [];
 for (let i = 0; i < 22050; i++) song.push(Math.sin(i * 2 * Math.PI * 440 / 22050) * 0.8);

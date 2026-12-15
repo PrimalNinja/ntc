@@ -1,0 +1,1 @@
+text: 'make and write: OK\r\nopen and size: OK\r\nread back: OK\r\nrename: OK\r\na line: typed\r\ntyped\r\nsecond line\r\nsecond line\r\ndelete: OK\r\n'

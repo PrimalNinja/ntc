@@ -9,7 +9,11 @@
 '   n = Net.Feed(i)                 one character in; the class the model expects next (the biggest
 '                                   logit); Net.Logit(i) each one (16 bits)
 '   Net.FeedNoise(i, amp)           the same with +/- amp of noise on the logits (some variety)
-' Needs Trit.cls and Tiny.cls. Up to 128 hidden, 128 classes, 2 layers. Weights are K balanced
+' Needs Trit.cls and Tiny.cls. Up to 128 hidden, 128 classes, 2 layers - unless the program says
+' otherwise with #Const NET_HIDDEN = n, #Const NET_CLASSES = n (the file holds up to 255 of
+' each) and #Const NET_LAYERS = n, ahead of its first use of Net: the working arrays are made
+' that size (a coprocessor has its own limits).                                       <--- CHANGED
+' Weights are K balanced
 ' trits each (GEN.MDL v2: K planes, Horner-combined in DotK - still add / sub only, no multiply);
 ' K=1 is plain ternary and reads a v1 file too.
 ' The coprocessor: in CyborgOS, BDOS 131 op 41 - a vCPC answers it on its host (Windows, Linux,
@@ -21,16 +25,29 @@
 ' (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 Option Explicit
 
+#If NET_HIDDEN                                          ' <--- NEW: the program's own sizes
+Const MAXH = NET_HIDDEN
+#Else
 Const MAXH = 128
+#End If
+#If NET_CLASSES
+Const MAXV = NET_CLASSES
+#Else
 Const MAXV = 128
+#End If
+#If NET_LAYERS
+Const MAXL = NET_LAYERS
+#Else
+Const MAXL = 2
+#End If
 
 Dim m_V As Integer, m_E As Integer, m_H As Integer, m_L As Integer, m_K As Integer
 Dim m_cs As Integer, m_emb As Integer                   ' the charset, the embedding
-Dim m_kih(1) As Integer, m_khh(1) As Integer, m_kout As Integer
-Dim m_wih(1) As Integer, m_bih(1) As Integer, m_whh(1) As Integer, m_bhh(1) As Integer
+Dim m_kih(MAXL - 1) As Integer, m_khh(MAXL - 1) As Integer, m_kout As Integer                 ' <--- CHANGED (were 1: 2 layers)
+Dim m_wih(MAXL - 1) As Integer, m_bih(MAXL - 1) As Integer, m_whh(MAXL - 1) As Integer, m_bhh(MAXL - 1) As Integer
 Dim m_wout As Integer, m_bout As Integer
 Dim m_x(MAXH - 1) As Byte                               ' the layer's input (the embedding, then h)
-Dim m_h0(MAXH - 1) As Byte, m_h1(MAXH - 1) As Byte      ' the hidden states
+Dim m_hs(MAXL * MAXH - 1) As Byte                       ' the hidden states, a layer after another   <--- CHANGED (were m_h0, m_h1)
 Dim m_gi(3 * MAXH - 1) As Integer, m_gh(3 * MAXH - 1) As Integer
 Dim m_lg(MAXV - 1) As Integer
 Dim m_seed As Integer
@@ -51,7 +68,7 @@ Public Function Load(ByVal addr As Integer, ByVal n As Integer) As Integer
   ver = Peek(addr + 4)
   If ver <> 1 And ver <> 2 Then Exit Function
   m_V = Peek(addr + 5) : m_E = Peek(addr + 6) : m_H = Peek(addr + 7) : m_L = Peek(addr + 8)
-  If m_V > MAXV Or m_H > MAXH Or m_L > 2 Or m_E > MAXH Then Exit Function
+  If m_V > MAXV Or m_H > MAXH Or m_L > MAXL Or m_E > MAXH Then Exit Function    ' <--- CHANGED (was m_L > 2)
   p = addr + 9
   m_K = 1                                          ' v1: one trit a weight (plain ternary)
   If ver = 2 Then                                  ' v2: K balanced trits a weight, K planes
@@ -145,8 +162,8 @@ End Function
 
 Public Sub Reset()
   Dim i As Integer
-  For i = 0 To MAXH - 1
-    m_h0(i) = 0 : m_h1(i) = 0
+  For i = 0 To MAXL * MAXH - 1                                 ' <--- CHANGED
+    m_hs(i) = 0
   Next
   If m_intCop Then i = CopCall(2, 0, 0)
 End Sub
@@ -233,7 +250,7 @@ Public Function Feed(ByVal c As Integer) As Integer
 End Function
 
 Public Function FeedNoise(ByVal c As Integer, ByVal amp As Integer) As Integer
-  Dim i As Integer, best As Integer, bi As Integer, p As Integer, v As Integer
+  Dim i As Integer, best As Integer, bi As Integer, p As Integer, v As Integer, l As Integer
   If c < 0 Or c >= m_V Then c = 0
   If m_intCop Then
     i = CopCall(3, VarPtr(m_lg(0)), c)                   ' the logits, before noise, into m_lg
@@ -254,16 +271,12 @@ Public Function FeedNoise(ByVal c As Integer, ByVal amp As Integer) As Integer
   For i = 0 To m_E - 1
     m_x(i) = Peek(p + i)
   Next
-  Layer 0, m_E, VarPtr(m_h0(0))
-  For i = 0 To m_H - 1
-    m_x(i) = m_h0(i)
-  Next
-  If m_L > 1 Then
-    Layer 1, m_H, VarPtr(m_h1(0))
+  For l = 0 To m_L - 1                                         ' <--- CHANGED (was layer 0, then layer 1)
+    If l = 0 Then Layer 0, m_E, VarPtr(m_hs(0)) Else Layer l, m_H, VarPtr(m_hs(l * MAXH))
     For i = 0 To m_H - 1
-      m_x(i) = m_h1(i)
+      m_x(i) = m_hs(l * MAXH + i)
     Next
-  End If
+  Next
   p = m_wout
   bi = 0 : best = -32768
   For i = 0 To m_V - 1

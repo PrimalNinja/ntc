@@ -5,7 +5,9 @@
 **Status (2026-11-24): first stage.** A 68000 boot disc that takes the
 machine and works the hardware itself. In it: the boot, the memory found (chip, slow, fast), the
 console, the keyboard and joysticks, and a disc loader for one to four drives with discs
-changed. Not in it yet: graphics, sprites, the blitter and sound classes (section 8).
+changed, and music streamed from music discs (section 5a). Not in it yet: graphics, sprites, the
+blitter and sound effects classes (section 8): a game works the chips itself for now (TIANLONG's
+own Vdp and Sfx classes do).
 
 NTC's tests run it on the PUAE emulator with the Kickstart replacement the emulator carries (AROS).
 
@@ -121,6 +123,59 @@ is not taken for the right one. A drive is only looked at again when a disc has 
 
 A track takes a fifth of a second to read; a full disc about 35 seconds.
 
+## 5a. Music discs (the `MusicDisc` class)
+
+A music disc is a track disc as well: no file system. Track 0 has a header; the songs' samples
+follow from track 1, each from the start of a track, track after track.
+
+```
+node test/amimusic.js --out=GAME_2.adf --set=GAME --disc=2 --song=0=title.wav [--song=1=tune.pcm,12000]
+     [--rate=N] [--max=28000] [--vol=64]
+```
+
+- A song: a WAV (PCM, 8 or 16 bits, mono or stereo) or raw 8-bit unsigned samples (`path,rate`).
+  `--song=N=...`: its number, the one the game asks for. Up to 8 on a disc.
+- The rate: by default the highest at which the disc holds its songs whole (up to `--max`; Paula's
+  period 124 at least). Each disc has its own: one 60 second song gets about 15 kHz, a three
+  minute one about 4.7 kHz. `--rate` sets it. The samples are filtered (a windowed sinc) and
+  resampled, signed 8 bits.
+- The header (track 0, sector 0): `NTCM`, the version (1), the set's mark (the set's name hashed:
+  each letter, the hash x 31 + its code, 16 bits), the disc's number, its songs; for each song 8
+  words: its number, Paula's period (PAL), its first track, its tracks, its volume (0-64), the
+  track (from its first) it goes round to, the bytes in its last track, 0; then the set's name.
+
+| Call | |
+|---|---|
+| `MusicDisc.Init "GAME"` | the set (the name given to `--set`); after the game's own loading |
+| `MusicDisc.Play n` | song n: at once if a music disc in a drive has it (or memory: below), else when one is put in. A song asked for that no disc has leaves the one playing on |
+| `MusicDisc.Update` | once a frame: all the work, a step at a time (nothing waits) |
+| `MusicDisc.Has(n)` | 1 when song n can play now |
+| `MusicDisc.Playing()` | the song playing, -1 none |
+| `MusicDisc.Stop`, `MusicDisc.Volume v` (0-64), `MusicDisc.Drive()` | |
+
+How it plays, all by DMA:
+
+- The drives are looked at in turn (DF1 before DF0): a disc put in since the last look (the
+  drive's /CHANGE line) has track 0 read; a music disc of the set is used. With one drive the
+  game's own disc can be taken out once the game has loaded, and the music disc put in; with two
+  the music disc goes in DF1. Discs can be changed at any time (another song's disc, say).
+- A track is read by the disc DMA (one head step a frame to get to it), its 11 sectors found
+  (no checksums: a bad sector is a click), and decoded by the blitter (one blit a sector:
+  `D = (A << 1 and $AAAA) or (B and $5555)`, descending) straight into a ring of 8 track-sized
+  slots in chip RAM (45K).
+- Paula's channels 0 and 1 (left and right) play the ring a slot at a time: the class takes the
+  level 4 interrupt (audio 0's) and gives the channels the next slot as each one starts (a short
+  silence when the next isn't read yet).
+- With memory to spare (`Memory.AllocAny` of the song whole: a 1 MB A500's other RAM has no room;
+  fast RAM or 1 MB of chip RAM does), each track read is kept as well: after its first time round
+  a song plays from memory and the drive's motor stops. A song kept is kept for good (memory is
+  not given back), so a game that comes back to it plays it at once with no disc in.
+- Paula's channels 2 and 3 are the game's (sound effects). The Loader class must not be used
+  while music streams (the same drives); a game loads first.
+
+Each song lasts as long as its disc allows: about 125 seconds at 7 kHz, 60 at 15 kHz. A track
+lasts 0.4 to 1.2 seconds; reading one takes about a fifth of a second.
+
 ## 6. From `#asm`
 
 - The custom chips (`$DFF000`), the CIAs and all memory are open to user mode; only the 68000's
@@ -168,8 +223,10 @@ bash test/amigaregress.sh
 
 - Graphics beyond the console: bitplane displays, the copper, sprites, the blitter. A game sets
   the chips itself from `#asm` for now.
-- Sound: Paula's four sample channels.
+- Sound effects: Paula's channels 2 and 3 (music: `MusicDisc`, section 5a).
 - Writing to a disc (saves).
 - The mouse.
 - More than two blocks of other RAM; memory given back.
-- `Vdp` and `Pcm` classes in the shape of the other 68000 machines': next, for TIANLONG.
+- `Vdp` and `Pcm` classes in the shape of the other 68000 machines'. TIANLONG has its own (its
+  Vdp: a copper list per screen, the backdrop's bands, blitter objects, hardware sprites
+  multiplexed; its Sfx on Paula): a start for them.

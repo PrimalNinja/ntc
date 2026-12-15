@@ -6,6 +6,9 @@
 ' disc errors with Retry / Cancel). Capability: LOAD, SAVE, SEQUENTIAL, DEVICES, VOLUMES
 ' (True), MAXOPEN 1. Seek, Delete, Rename return NotSupported. Uses a 2K buffer
 ' (CAS IN / OUT OPEN).
+' With Option Files 2 in the program: a file read
+' and a file written at once, as the firmware allows - handle 1 is the one read, 2 the one
+' written, MAXOPEN 2, and the written one has 2K more of its own. (Tape can only do one.)   <--- NEW
 ' (The ROM disc - files kept in ROMs - is not here: it is the ROMDiscFS class.)
 ' Devices: TAPE, and DISC with a DOS (|TAPE, |DISC). Volumes: any name the DOS has a command
 ' for (|A, |B, |C, |M ... - AMSDOS, M4, UniDOS, ...); the ones that work join Volumes().
@@ -53,7 +56,11 @@ caps:       db "LOAD", 0
             db "ROMDISC", 0
             dw 0
             db "MAXOPEN", 0
+            IFDEF NTC_FSHANDLES         ; <--- NEW: Option Files 2 in the program
+            dw 2
+            ELSE
             dw 1
+            ENDIF
             db 0
 #endasm
 End Function
@@ -121,7 +128,7 @@ Public Function Size(ByVal name As String) As Long
     Size = NotSupported
 End Function
 
-' ---- one open file (handle 1)
+' ---- one open file (handle 1); with Option Files 2: one read (1) and one written (2)
 
 ' Open(name, mode): 1, or a status. ForRead: any file, read byte by byte (CAS IN CHAR).
 ' ForWrite: a new text file (CAS OUT CHAR; BASIC's OPENIN reads it). ForUpdate: NotSupported.

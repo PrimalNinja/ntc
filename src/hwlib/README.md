@@ -22,7 +22,7 @@ the machine.
 | Library | Hardware | Sprites |
 |---|---|---|
 | Zxn.cls | ZX Spectrum Next | 128 hardware sprites, 16x16, 8 bit colour |
-| Cpc.cls | Amstrad CPC (no sprite hardware) | software sprites, mode 0: masked, what's under them put back, double buffered (#C000 / #4000) |
+| Cpc.cls | Amstrad CPC (no sprite hardware) | 16 software sprites, mode 0: masked, what's under them put back, double buffered (#C000 / #4000) |
 | Asic.cls | CPC Plus / GX4000 | 16 hardware sprites, 16x16, 15 colours of their own |
 | Tms9918.cls | MSX1, SC-3000 / SG-1000 | 32 sprites, 16x16, 1 colour each, 4 on a line |
 | V9938.cls | MSX2 (and MSX2+) | 32 sprites, 16x16, a colour on each line, 8 on a line |
@@ -49,6 +49,25 @@ Pi's HIT events use the boxes.
 `Frame` waits for the frame, then puts every sprite on the screen, moves each one (bouncing
 off the Bounds) and steps its animation. A game's loop is `Do : <chip>.Frame : Loop` plus its
 own logic.
+
+Every library has every sprite the hardware has, numbered from 0: Zxn 0-127, Tms9918 0-31,
+V9938 0-31, V9990 0-124, Asic 0-15 (`Slots` in each class is that count). Cpc has 16 (0-15):
+they are drawn by the program, so the limit there is time, not hardware. `Frame` works on
+sprites 0 up to the highest one `Put` since `Init`, so a game that uses sprites 0-9 pays for
+10, not for all of them: use the low numbers first.
+
+What a `Frame` costs with every sprite shown, moving and animating (T states; a 50 Hz frame
+is 71,590 T at an MSX's 3.58 MHz, 559,104 T at the Next's 28 MHz):
+
+| Library | Sprites | A Frame |
+|---|---|---|
+| Zxn | 128 | inside one frame at 28 MHz |
+| Tms9918 | 32 | 46,000 T |
+| V9938 | 32 | 85,000 T (16: 47,000) |
+| V9990 | 125 | 166,000 T (64: 91,000; 16: 24,000) |
+
+So 125 V9990 sprites all moving on their own take a Z80 at 3.58 MHz more than two frames;
+tools/run/sprcheck.py prints these numbers.
 
 Each chip also has calls of its own:
 
@@ -162,6 +181,12 @@ the screen part way through a frame; it isn't on the screen itself.
     python3 tools/run/shot_msx.py [target ...]          # openMSX (xvfb-run) and MAME; SHOT_LATER=2 for later shots
     python3 tools/run/check_cpcplus.py
     python3 tools/run/fps.py [cube_target ...]          # pictures a second
+    python3 tools/run/sprcheck.py [zxn|tms9918|v9938|v9990|cpc ...]   # every sprite a chip has, checked
+
+sprcheck.py gives each library all its sprites (128, 32, 32, 125, 16), each one moving,
+bouncing and animating for 25 frames, and compares what the chip was sent with the same
+movement worked out in the script. It runs on NTC's own machine models (test/zxnrun.py,
+msxrun.py, cpcrun.py): it needs python3 with the z80 module, node and sjasmplus, nothing else.
 
 ## Things to know
 

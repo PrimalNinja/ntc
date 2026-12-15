@@ -14,19 +14,36 @@
 '   n = Tree.Visit()                       the next node to act on (0: the walk is over);
 '   Tree.Why()                            1 act, -1 inhibited (the subtree not entered)
 '   Tree.Count()                          nodes in the tree
-' Up to 255 nodes, 32 deep.
+' Up to 255 nodes, 32 deep - unless the program says otherwise with #Const TREE_NODES = n and
+' #Const TREE_DEPTH = n (ahead of its first use of Tree): the arrays are made that size (5 bytes
+' a node up to 255 nodes, 8 above; a byte or a word for each level).               <--- CHANGED
 ' (c) 2026 Cyborg Unicorn Pty Ltd - MIT License
 Option Explicit
 
+#If TREE_NODES                       ' <--- NEW: the program's own size
+Const MAXN = TREE_NODES
+#Else
 Const MAXN = 255
+#End If
+#If TREE_DEPTH                       ' <--- NEW
+Const MAXD = TREE_DEPTH
+#Else
 Const MAXD = 32
+#End If
 
 Dim m_gate(MAXN) As Byte             ' 0, 1, 255
 Dim m_act(MAXN) As Integer
+#If TREE_NODES > 255                 ' <--- NEW: a node's number is a word then
+Dim m_kid(MAXN) As Integer           ' the first child (0 none)
+Dim m_sib(MAXN) As Integer           ' the next sibling (0 none)
+Dim m_last(MAXN) As Integer          ' the last child so far (adding keeps the order)
+Dim m_stk(MAXD) As Integer
+#Else
 Dim m_kid(MAXN) As Byte              ' the first child (0 none)
 Dim m_sib(MAXN) As Byte              ' the next sibling (0 none)
 Dim m_last(MAXN) As Byte             ' the last child so far (adding keeps the order)
 Dim m_stk(MAXD) As Byte
+#End If
 Dim m_n As Integer, m_sp As Integer, m_why As Integer
 
 Public Sub Clear()

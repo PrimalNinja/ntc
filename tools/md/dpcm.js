@@ -5,7 +5,7 @@
 //
 //   node dpcm.js --out=MUSIC.DAT [--rate=12000] SONG0.PCM [SONG1.PCM ...]
 //
-//   Up to 5 songs (Pcm.Play 0-4). MUSIC.DAT goes in the ROM on a 32K edge (#asm: align 15, then
+//   Any number of songs (Pcm.Play 0 on; the header's block holds 8192). MUSIC.DAT          <--- CHANGED (was 5) goes in the ROM on a 32K edge (#asm: align 15, then
 //   incbin). Its header: for each song, its first block and how many (words, the 68000's byte
 //   order). About 3.8K a second.
 'use strict';
@@ -16,7 +16,7 @@ for (const a of process.argv.slice(2)) {
   const m = /^--([a-z]+)=(.*)$/.exec(a);
   if (m) opt[m[1]] = m[2]; else files.push(a);
 }
-if (!opt.out || files.length < 1 || files.length > 5) {
+if (!opt.out || files.length < 1 || files.length > 8192) {
   console.error('usage: node dpcm.js --out=MUSIC.DAT [--rate=12000] SONG0.PCM [SONG1.PCM ...]');
   process.exit(1);
 }

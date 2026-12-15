@@ -1,5 +1,9 @@
 # NATIVE86 - phase 1
 
+(2026-12-12: the stubs at &NN00 are gone - an opcode's word in the image is its handler's address,
+for every opcode as it was for the window's. Where this page says "stub" or "&NN00", read that.
+README.md has the layout as it is now.)
+
 What the first working build settled, against the open questions at the end of DESIGN.md, and
 what comes next.
 

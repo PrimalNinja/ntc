@@ -4703,7 +4703,8 @@ fs_six:			dw 0
 fs_siy:			dw 0
 fs_len:			dw 0
 fs_nostore:		db 0
-fs_hmode:		db 0			; 0 no file open, 1 reading, 2 writing (Open)
+fs_hmode:		db 0			; 0 no file open, 1 reading, 2 writing (Open); with Option Files 2
+							; in the program: bit 0 a file being read (handle 1), bit 1 one being written (handle 2)
 fs_init:		db 0			; 1 = checked: is AMSDOS running?
 fs_dos:			db 0			; 1 = a DOS is there (|DISC found)
 fs_devd:		db 0			; the device in use: 0 tape, 1 disc
@@ -4716,6 +4717,10 @@ fs_vol:			ds 9			; the volume in use ("" = not known)
 fs_vols:		ds 145			; the volumes that worked, "A,C,M" (up to 16 of up to 8 letters)
 fs_tmpn:		ds 9			; a volume name, capitals
 fs_rsxn:		ds 17			; a command name (last letter + #80), up to 16 letters
+			IFDEF NTC_FSHANDLES		; <--- NEW: a file read and a file written at once: the written one's own 2K
+fs_buf2:		ds 2048
+			ELSE
+			ENDIF
 			ASSERT NTC_BUFSIZE >= 2048, "FileSystem needs the whole 2K buffer (Option Buffer's size)"
 			ASSERT ntc_free <= NTC_FWTOP, "FileSystem on cpcfw: the program and its arrays must end below #A000 (the firmware's and the ROMs' RAM is above)"
 
@@ -5155,7 +5160,11 @@ fs_nm_end:
 fs_load:
 			call fs_start
 			ld a, (fs_hmode)	; the buffer is the open file's
+			IFDEF NTC_FSHANDLES
+			and 1				; (only a file being read is in the way)
+			ELSE
 			or a
+			ENDIF
 			ld hl, FS_FAILED
 			jp nz, fs_err
 			call fs_name
@@ -5192,11 +5201,15 @@ fs_ld_read:
 fs_save:
 			call fs_start
 			ld a, (fs_hmode)	; the buffer is the open file's
+			IFDEF NTC_FSHANDLES
+			and 2				; (only a file being written is in the way)
+			ELSE
 			or a
+			ENDIF
 			ld hl, FS_FAILED
 			jp nz, fs_err
 			call fs_name
-			ld de, fs_buf
+			ld de, fs_buf2
 			call #BC8C			; CAS OUT OPEN
 			jr c, fs_sv_open
 			ld hl, FS_FAILED
@@ -5265,6 +5278,7 @@ ntc_vis = 1
 			ENDIF
 ntc_end:				; the end of the program (and of its file)
 fs_buf			equ ntc_buf		; the 2K buffer CAS IN OPEN / CAS OUT OPEN want (shared with Memory.Copy)
+fs_buf2			equ ntc_buf
 			DISPLAY "NTC memory: program ", /H, ntc_start, "-", /H, ntc_end - 1, " arrays ", /H, ntc_bss, "-", /H, ntc_free - 1, " stack the caller's"
 			DISPLAY "NTC memory: Paged #4000-#7FFF from bank 1 - code may sit under it (page 0), its data never"
 ; arrays: after the program, not in its file - kw_bssinit checks they fit and clears them
@@ -5379,4 +5393,4 @@ ovl_level2_vsize	equ 2		; its page variables; its local memory is the rest, to #
 			DISPLAY "  page variables ", /D, ovl_level2_vsize, ", free ", /D, #8000 - (ovl_level2_end + ovl_level2_vsize)
 			SAVEAMSDOS "OVERLAYS.002", ovl_level2_start, ovl_level2_end - ovl_level2_start, #4000
 
-NTC_STAMP	equ #B905		; the build stamp: the first word of every page file
+NTC_STAMP	equ #007F		; the build stamp: the first word of every page file

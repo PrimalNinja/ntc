@@ -2,7 +2,7 @@
 '
 ' What it can do: Capability("NAME") - the value, or 0 (False) when this platform hasn't
 ' got it: LOAD, SAVE, SEQUENTIAL, RANDOMACCESS, DELETE, RENAME, EXISTS, SIZE, MULTIPLE
-' DEVICES, VOLUMES (True), MAXOPEN (2), RECORDSIZE (128), CPMVERSION (BDOS 12: &H22 CP/M 2.2,
+' DEVICES, VOLUMES (True), MAXOPEN (2; Option Files n: 1-16), RECORDSIZE (128), CPMVERSION (BDOS 12: &H22 CP/M 2.2,
 ' &H31 CP/M 3). Every platform's FileSystem has the same methods;
 ' one the platform can't do returns NotSupported.
 '
@@ -67,7 +67,7 @@ caps:       db "LOAD", 0
             db "CPMVERSION", 0
             dw #8000
             db "MAXOPEN", 0
-            dw 2
+            dw FS_MAXH                  ; <--- CHANGED (was 2): 2, or the program's Option Files n
             db "RECORDSIZE", 0
             dw 128
             db 0
@@ -168,7 +168,8 @@ Public Function Size(ByVal name As String) As Long
 #endasm
 End Function
 
-' ---- open files (handles 1 and 2)
+' ---- open files (handles 1 and 2; 1 to n with Option Files n in the program, n up to 16: each
+' handle more is 170 bytes)                                                  <--- CHANGED
 
 ' Open(name, mode): a handle, or a status. mode: ForRead, ForWrite, ForUpdate
 Public Function Open(ByVal name As String, ByVal mode As Integer) As Integer

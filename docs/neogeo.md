@@ -88,17 +88,26 @@ Classes (`lib/neogeo/`; the Neo Geo CD uses the same ones):
 no tile planes: everything but the fix layer is sprites, columns 16 wide and 1-32 tiles tall, each
 tile with a palette of its own.
 
-- **The game's sprites:** a table in RAM of 128 entries in the X68000's form (so a game's sprite
-  code is the same on both). `Sprite n, x, y, c, shown` writes an entry (c: the flips, a palette
+- **The game's sprites:** a table in RAM in the X68000's form (so a game's sprite code is the
+  same on both): 128 entries, or as many as `Sprites n` says (1-312: every sprite the backdrop
+  does not use; `Count()` is how many). `Sprite n, x, y, c, shown` writes an entry (c: the flips, a palette
   block 0-15, a pattern 0-255), `Sat()` is the table's address for `#asm`, `HideAll`, and `Update`
-  once a frame sends it to sprites 100-227. `Map first, n, tile` says which C ROM tiles the
-  patterns are. x, y are the X68000's 256 x 256 screen's, which sits at the Neo Geo's 32, -16.
+  once a frame sends it to sprites 100-227 (after `Sprites n`: up to 128 entries are sprites
+  228 - n to 227, more are sprites 69 to 68 + n; entry 0 is always the one in front). The Neo
+  Geo shows 96 sprites on one line. `Map first, n, tile` says which C ROM tiles the patterns
+  are. x, y are the X68000's 256 x 256 screen's, which sits at the Neo Geo's 32, -16.
 - **The backdrop:** `Back tile, palettes&` shows a 256 x 192 picture (at 32, 16) made of sprites
   1-68 in four bands; `Bands a, b, c, d` scrolls each band sideways; `BackOff`, `BackPal`,
   `BackFlash`. A scrolled band stands up to 15 pixels past the picture's two sides: cover them
-  with fix cells. The four bands' places are fixed (lines 0-55, 56-111, 112-151, 152-191).
+  with fix cells. The bands are lines 0-55, 56-111, 112-151 and 152-191 unless `BackLines t1,
+  t2, t3` (before `Back`) gives the tops of bands 1, 2 and 3: any lines going up, 192 for a band
+  there is not (`BackLines 96, 192, 192`: two bands). A band is its height / 16 tiles down,
+  rounded up, and the four come to 14 at most (the backdrop's 224 tiles): lines that come to
+  more are not taken (`BackLines` is False then). The picture is cut for the same lines:
+  `ngtiles.js --bands=t1,t2,t3`.
 - **Any sprite, straight:** `Strip n, tile, palette, h`, `Place n, x, y, h`, `Shrink n, hs, vs`,
-  `Join n` (to the sprite before it), `Hide n`. Sprites 69-99 and 228-380 are free of the two above.
+  `Join n` (to the sprite before it), `Hide n`. Sprites 69-99 and 228-380 are free of the two above
+  (while the table is 128 entries; a bigger table takes them from 69 up).
 - **Palettes:** `Colors addr&, first, n`, `Color entry, v`, `Backdrop v`, `Rgb(r, g, b)` (0-31
   each). Palettes 0-15 are the fix layer's, 16-31 the table's blocks, 32-255 the backdrop's.
 - **The fix layer:** `Cell x, y, v`, `Fill x, y, w, h, v` (v: palette << 12 | tile); `TextPalette
@@ -144,7 +153,7 @@ a program's own.
 node tools/neogeo/ngpcm.js --out=NAME [--rate=18518] [--inrate=12000] [--volume=1.0]
      [--samples=A.wav,B.wav,...] SONG0.wav SONG1.wav ...
 node tools/neogeo/ngtiles.js --out=NAME [--sprites=A.png,...] [--backdrop=P.png,...] [--fix=F.png]
-     [--first=1] [--order=rows|columns] [--fixfirst=256]
+     [--first=1] [--order=rows|columns] [--fixfirst=256] [--bands=56,112,152]
 ```
 
 - `ngpcm.js` reads WAV files (8 or 16 bit, any rate) or raw 8 bit unsigned samples at `--inrate`,
@@ -156,7 +165,8 @@ node tools/neogeo/ngtiles.js --out=NAME [--sprites=A.png,...] [--backdrop=P.png,
   `NAME_S.BIN` and `NAME_FIX.BIN` with `--fix` (the S ROM with NTC's font kept and the picture's
   8 x 8 tiles from 256 on: `--srom`), and `NAME.txt` (each picture's first tile and palette).
   `--sprites` cuts a picture into 16 x 16 tiles with one palette for the picture; `--backdrop`
-  cuts a 256 x 192 picture into `Vdp.Back`'s 224 tiles and 224 palettes.
+  cuts a 256 x 192 picture into `Vdp.Back`'s 224 tiles and 224 palettes; `--bands=t1,t2,t3`
+  cuts it for other bands than the usual four (the lines `Vdp.BackLines` is given).
 
 ## 5. Building and testing
 

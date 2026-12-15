@@ -167,6 +167,7 @@ function ntcCompile(input_a, objOptions_a)
 	};
 
 	var objParse = null;
+	var intOptFiles = 0;			// Option Files n (0: not given)   <--- NEW
 	var objEl = {};
 	var arrRecords = [];
 	var arrMainRecs = [];
@@ -2221,6 +2222,12 @@ function ntcCompile(input_a, objOptions_a)
 					objEl_ = resolve(strToken, false, false);
 					if ((objEl_ === null) || (objEl_.etype !== 'const'))
 					{
+						// a #Const's value (the program's, or the compile's own): Const MAXN = TREE_NODES   <--- NEW
+						if ((objEl_ === null) && objParse && objParse.defines && (typeof objParse.defines[strToken.toLowerCase()] === 'number'))
+						{
+							arrStack.push(numLit(objParse.defines[strToken.toLowerCase()]));
+							continue;
+						}
 						return null;
 					}
 					arrStack.push(constValue(objEl_));
@@ -13615,6 +13622,20 @@ function ntcCompile(input_a, objOptions_a)
 					objWindowFile = { file: arrWfM[1], at: intValue, file2: objRec.file, line: objRec.line };
 				}
 			}
+			else if (objRec.what === 'files')
+			{
+				// Option Files n: how many files the FileSystem class can have open at once (cpm and what is   <--- NEW
+				// built on it: 1-16, 170 bytes each; cpcfw: 2 = one read and one written). The platform's
+				// library takes it as NTC_FSHANDLES; #Const FS_HANDLES = n is the same
+				if (/^\s*\d+\s*$/.test(String(objRec.value)) && (parseInt(objRec.value, 10) >= 1) && (parseInt(objRec.value, 10) <= 16))
+				{
+					intOptFiles = parseInt(objRec.value, 10);
+				}
+				else
+				{
+					arrErrors.push({ file: objRec.file, line: objRec.line, msg: 'Option Files n (how many files can be open at once: 1-16) - ' + objRec.value });
+				}
+			}
 			else if (objRec.what === 'buffer')
 			{
 				// Option Buffer address, size: the library's buffer (FileSystem, Memory.Copy) there,
@@ -14069,6 +14090,16 @@ function ntcCompile(input_a, objOptions_a)
 	if (String(objOptions.platform).toLowerCase() === 'zxn')
 	{
 		arrAsm.push('NTC_ZXIRQ\tequ @@ZXIRQ@@\t\t; 1 = the interrupt handler (ntc_irq) is in the program: Frame catches up its lost ticks');
+	}
+	// Option Files n (or #Const FS_HANDLES = n) in the program: how many files the FileSystem class can have open at once,   <--- NEW
+	// where the platform's library takes it (cpm and what is built on it: 1-16; cpcfw: 2 = one read and one written)
+	if (intOptFiles > 0)
+	{
+		arrAsm.push(strIndent + 'DEFINE NTC_FSHANDLES ' + intOptFiles + '\t\t; Option Files');
+	}
+	else if (objParse && objParse.defines && (typeof objParse.defines.fs_handles === 'number') && (objParse.defines.fs_handles >= 1))
+	{
+		arrAsm.push(strIndent + 'DEFINE NTC_FSHANDLES ' + Math.min(16, Math.floor(objParse.defines.fs_handles)));
 	}
 	if (String(objOptions.platform).toLowerCase() === 'msxdos')
 	{
